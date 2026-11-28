@@ -210,3 +210,24 @@ td.flytt { white-space: nowrap; }
 tr.drar td { opacity: .5; }
 tr.over td { box-shadow: inset 0 3px 0 var(--hoved); }
 .budsjett-tabell .linje { min-width: 50px; }
+
+/* Bruk hele bredden: smalere meny og mindre marger, så Regnskap får plass */
+.app { grid-template-columns: 200px 1fr; }
+main { max-width: none; padding: 1rem 1.1rem; }
+.topp { padding: .8rem 1.1rem; }
+.kort:has(> .regnskap-wrap) { padding: .5rem .6rem; }
+.regnskap { font-size: .9rem; width: 100%; }
+.regnskap th, .regnskap td { padding: .38rem .32rem; white-space: nowrap; }
+.regnskap th:first-child, .regnskap td:first-child { min-width: 0; width: 13.5em; white-space: normal; padding-left: .45rem; }
+.regnskap tr.under td:first-child { padding-left: 1.3rem; }
+/* Totalt og Snitt står alltid synlige til høyre */
+.regnskap tr > :nth-last-child(1):not([colspan]), .regnskap tr > :nth-last-child(2):not([colspan]) { position: sticky; background: var(--kort); z-index: 1; font-weight: 700; }
+.regnskap tr > :nth-last-child(1):not([colspan]) { right: 0; width: 5.2em; min-width: 5.2em; max-width: 5.2em; box-sizing: border-box; }
+.regnskap tr > :nth-last-child(2):not([colspan]) { right: 5.2em; box-shadow: inset 2px 0 0 var(--linje); padding-left: .5rem; }
+.regnskap thead tr > :nth-last-child(1), .regnskap thead tr > :nth-last-child(2) { z-index: 3; }
+.regnskap thead tr > :nth-last-child(2) { box-shadow: inset 2px 0 0 var(--linje), inset 0 -1px 0 var(--linje); }
+.regnskap tr.gruppe > :nth-last-child(1), .regnskap tr.gruppe > :nth-last-child(2) { background: #f8faf9; }
+@media (max-width: 760px) { main { padding: 16px 16px 160px; } .topp { padding: .6rem 16px; } }
+@media (max-width: 1400px) { .regnskap th:first-child, .regnskap td:first-child { width: 11.5em; } }
+html.stor-skrift .app { grid-template-columns: 215px 1fr; }
+html.stor-skrift .meny nav a { padding-left: .6rem; padding-right: .6rem; }
