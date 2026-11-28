@@ -587,7 +587,7 @@ const innstillinger = {
         </div>
         <p class="demp liten">Gjenoppretting overskriver årene som finnes i filen.</p>
       </div>
-      ${ryddKort()}
+      ${(() => { try { return ryddKort(); } catch (e) { console.error(e); return '<div class="kort"><h3>Rydd i forslag</h3><p>Kunne ikke vise forslagene akkurat nå.</p></div>'; } })()}
       <div class="kort"><h3>Farger</h3>
         <p class="demp liten">Velg fargene som er lettest å lese på din skjerm.</p>
         <div class="knapper">
@@ -736,7 +736,7 @@ function likhet(a, b) {
 }
 function tekstTelling() {
   const cnt = new Map();
-  for (const d of Object.values(L.hent().aar)) for (const t of d.transaksjoner || []) { const k = (t.tekst || '').trim(); if (k) cnt.set(k, (cnt.get(k) || 0) + 1); }
+  for (const d of Object.values(L.hent().aar)) for (const t of d.transaksjoner || []) { const k = String(t.tekst ?? '').trim(); if (k) cnt.set(k, (cnt.get(k) || 0) + 1); }
   return cnt;
 }
 function finnLikeTekster() {
@@ -786,7 +786,7 @@ function finnButikkGrupper() {
   }
   const ut = [];
   for (const [rot, liste] of grp) {
-    if (liste.length < 2 || !liste.some((t) => kompakt(t) !== rot) || ikke.has('b:' + rot)) continue;
+    if (liste.length < 2 || !liste.some((t) => kompakt(t) === rot) || !liste.some((t) => kompakt(t) !== rot) || ikke.has('b:' + rot)) continue;
     const stor = (t) => (t[0] !== t[0].toLowerCase() ? 1 : 0);
     const navn = liste.filter((t) => kompakt(t) === rot).sort((a, b) => stor(b) - stor(a) || cnt.get(b) - cnt.get(a));
     const andre = liste.filter((t) => kompakt(t) !== rot).sort((a, b) => cnt.get(b) - cnt.get(a));
@@ -798,10 +798,10 @@ function finnButikkGrupper() {
 async function slaaSammenButikk(gruppe, med, til) {
   const rest = new Map(gruppe.varianter.filter((x) => med.includes(x.tekst)).map((x) => [x.tekst, x.rest]));
   for (const [aar, d] of Object.entries(L.hent().aar)) {
-    if (!(d.transaksjoner || []).some((t) => rest.has((t.tekst || '').trim()))) continue;
+    if (!(d.transaksjoner || []).some((t) => rest.has(String(t.tekst ?? '').trim()))) continue;
     await lagre(+aar, (x) => {
       for (const t of x.transaksjoner) {
-        const k = (t.tekst || '').trim(); if (!rest.has(k) || (t.tekst === til && !rest.get(k))) continue;
+        const k = String(t.tekst ?? '').trim(); if (!rest.has(k) || (t.tekst === til && !rest.get(k))) continue;
         t.tekstOpprinnelig ??= t.tekst; t.notatOpprinnelig ??= t.notat ?? '';
         t.tekst = til;
         const r = rest.get(k); if (r) t.notat = [r, t.notat].filter(Boolean).join(' · ');
@@ -812,8 +812,8 @@ async function slaaSammenButikk(gruppe, med, til) {
 async function slaaSammen(fra, til) {
   const fraSett = new Set(fra);
   for (const [aar, d] of Object.entries(L.hent().aar)) {
-    if (!(d.transaksjoner || []).some((t) => fraSett.has((t.tekst || '').trim()) && t.tekst !== til)) continue;
-    await lagre(+aar, (x) => { for (const t of x.transaksjoner) if (fraSett.has((t.tekst || '').trim()) && t.tekst !== til) { t.tekstOpprinnelig ??= t.tekst; t.tekst = til; } });
+    if (!(d.transaksjoner || []).some((t) => fraSett.has(String(t.tekst ?? '').trim()) && t.tekst !== til)) continue;
+    await lagre(+aar, (x) => { for (const t of x.transaksjoner) if (fraSett.has(String(t.tekst ?? '').trim()) && t.tekst !== til) { t.tekstOpprinnelig ??= t.tekst; t.tekst = til; } });
   }
 }
 function tekstForslag() {
@@ -822,7 +822,7 @@ function tekstForslag() {
   const alle = Object.values(L.hent().aar).flatMap((d) => d.transaksjoner || []).sort((a, b) => b.d.localeCompare(a.d));
   const cnt = tekstTelling();
   for (const t of alle) {
-    const k = (t.tekst || '').trim(); if (!k) continue;
+    const k = String(t.tekst ?? '').trim(); if (!k) continue;
     const n = kompakt(k) || k.toLowerCase(); const f = kart.get(n);
     if (f) { f.antall++; if (cnt.get(k) > cnt.get(f.tekst)) f.tekst = k; continue; }
     if (t.kat == null) continue;
