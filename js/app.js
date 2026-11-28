@@ -218,7 +218,7 @@ const regnskap = {
         (apen ? under.map((k) => rad(k.kode === g ? katNavn(g) + ' (generelt)' : katNavn(k.kode), r.kat[k.kode] || new Array(12).fill(0), k.kode, '', 'under')).join('') : '');
     };
     return `<div class="info">Klikk på en hovedpost for å se underpostene, og på et tall for å se kvitteringene bak det. «Snitt» er per måned med registrert inntekt (${r.mndMedData} mnd).</div>
-    <div class="kort"><div class="tabell-wrap"><table class="regnskap">
+    <div class="kort"><div class="tabell-wrap regnskap-wrap"><table class="regnskap">
       <thead><tr><th></th>${MND3.map((m) => `<th class="tall">${m}</th>`).join('')}<th class="tall">Totalt</th><th class="tall">Snitt</th></tr></thead>
       <tbody>
         ${rad('Inntekter', r.inntekt, null, '', 'topplinje')}
