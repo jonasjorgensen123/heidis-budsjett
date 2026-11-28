@@ -548,6 +548,25 @@ const formue = {
 };
 
 // ---------- Innstillinger ----------
+function ryddKort() {
+  S.ryddGrupper = finnLikeTekster();
+  const g = S.ryddGrupper;
+  const endret = Object.values(L.hent().aar).some((d) => (d.transaksjoner || []).some((t) => t.tekstOpprinnelig != null));
+  return `<div class="kort" id="rydd"><h3>Rydd i forslag under «Hva?»</h3>
+    <p>Her er tekster som ser ut til å være det samme, skrevet litt forskjellig. For hver gruppe: velg den riktige skrivemåten (eller skriv en ny), og trykk «Slå sammen». Da får alle kvitteringene samme navn, og det blir bare ett forslag i lista. Beløp, datoer og kategorier endres ikke.</p>
+    <p class="demp liten">Ta bort haken på en tekst som ikke hører med. Trykk «Ikke like» hvis gruppen ikke er det samme, så vises den ikke igjen.</p>
+    ${g.length ? `<details ${S.ryddApen ? 'open' : ''} id="ryddDetaljer"><summary class="knapp">Vis ${g.length} grupper</summary>
+      ${g.map((v, gi) => `<div class="rydd-gruppe">
+        ${v.map((x, vi) => `<div class="rydd-rad">
+          <label class="rydd-navn"><input type="radio" name="rg${gi}" value="${vi}" ${vi === 0 ? 'checked' : ''}> ${esc(x.tekst)} <span class="demp">(${x.antall} stk)</span></label>
+          <label class="rydd-med"><input type="checkbox" data-med="${gi}" value="${vi}" checked> Ta med</label></div>`).join('')}
+        <div class="rydd-rad"><label class="rydd-navn"><input type="radio" name="rg${gi}" value="egen"> Eget navn: <input class="rydd-egen" data-egen="${gi}" placeholder="Skriv riktig navn" autocomplete="off"></label></div>
+        <div class="knapper"><button class="knapp hoved" data-handling="slaaSammen" data-g="${gi}">Slå sammen</button><button class="knapp" data-handling="ikkeLike" data-g="${gi}">Ikke like</button></div>
+      </div>`).join('')}
+    </details>` : '<p><b>Ingen like tekster funnet.</b></p>'}
+    ${endret ? '<p class="demp liten" style="margin-top:1rem">Den gamle skrivemåten er tatt vare på. <button class="lenke" data-handling="angreRydd">Angre alle sammenslåinger</button></p>' : ''}
+  </div>`;
+}
 const innstillinger = {
   html() {
     const kat = kategorier();
@@ -562,6 +581,7 @@ const innstillinger = {
         </div>
         <p class="demp liten">Gjenoppretting overskriver årene som finnes i filen.</p>
       </div>
+      ${ryddKort()}
       <div class="kort"><h3>Farger</h3>
         <p class="demp liten">Velg fargene som er lettest å lese på din skjerm.</p>
         <div class="knapper">
@@ -587,6 +607,8 @@ const innstillinger = {
       </div>`;
   },
   etter() {
+    $$('[data-egen]').forEach((el) => el.addEventListener('focus', () => { $(`input[name=rg${el.dataset.egen}][value=egen]`).checked = true; }));
+    $('#ryddDetaljer')?.addEventListener('toggle', (e) => { S.ryddApen = e.target.open; });
     $$('[data-katnavn]').forEach((el) => el.addEventListener('change', async () => {
       const kat = kategorier().map((k) => ({ ...k })); kat[+el.dataset.katnavn].navn = el.value.trim() || kat[+el.dataset.katnavn].navn;
       S.stilleRender = true; await L.lagreOppsett({ ...(L.hent().oppsett || {}), kategorier: kat }); toast('Lagret');
@@ -613,6 +635,32 @@ document.addEventListener('click', async (e) => {
   const h = e.target.closest('[data-handling]'); if (!h) return;
   const a = h.dataset.handling;
   if (a === 'loggUt') return L.loggUt();
+  if (a === 'slaaSammen') {
+    const gi = +h.dataset.g, v = S.ryddGrupper[gi];
+    const valg = $(`input[name=rg${gi}]:checked`)?.value;
+    const med = $$(`[data-med="${gi}"]:checked`).map((c) => v[+c.value].tekst);
+    const til = valg === 'egen' ? $(`[data-egen="${gi}"]`).value.trim() : v[+valg].tekst;
+    if (!til) { alert('Skriv inn det riktige navnet først.'); return; }
+    if (valg !== 'egen' && !med.includes(til)) { alert('Teksten du har valgt som riktig må ha hake for «Ta med».'); return; }
+    if (med.length < (valg === 'egen' ? 1 : 2)) { alert('Velg minst to tekster å slå sammen.'); return; }
+    const antall = v.filter((x) => med.includes(x) || med.includes(x.tekst)).reduce((s2, x) => s2 + (x.tekst === til ? 0 : x.antall), 0);
+    if (!confirm(`Gi ${antall} kvitteringer navnet «${til}»?`)) return;
+    S.ryddApen = true; await slaaSammen(med, til); toast('Slått sammen'); tegn();
+  }
+  if (a === 'ikkeLike') {
+    const v = S.ryddGrupper[+h.dataset.g];
+    const o = L.hent().oppsett || {};
+    S.ryddApen = true; await L.lagreOppsett({ ...o, ikkeLike: [...(o.ikkeLike || []), v.map((x) => x.tekst).sort().join('|')] }); tegn();
+  }
+  if (a === 'angreRydd') {
+    if (!confirm('Sette tilbake alle tekster til slik de var før du slo dem sammen?')) return;
+    for (const [aar, d] of Object.entries(L.hent().aar)) {
+      if (!(d.transaksjoner || []).some((t) => t.tekstOpprinnelig != null)) continue;
+      await lagre(+aar, (x) => { for (const t of x.transaksjoner) if (t.tekstOpprinnelig != null) { t.tekst = t.tekstOpprinnelig; delete t.tekstOpprinnelig; } });
+    }
+    toast('Satt tilbake'); tegn();
+  }
+
   if (a === 'kopierBudsjett') { const fra = L.hent().aar[h.dataset.fra].budsjett; await lagre(S.aar, (d) => { d.budsjett = JSON.parse(JSON.stringify(fra)); }); tegn(); }
   if (a === 'nyttBudsjett') { await lagre(S.aar, (d) => { d.budsjett = { poster: [{ id: nyId(), navn: 'Mat', belop: 0, kat: 31 }], lonn: {} }; }); tegn(); }
   if (a === 'nyPost') { await lagre(S.aar, (d) => { d.budsjett.poster.push({ id: nyId(), navn: 'Ny post', belop: 0 }); }); tegn(); }
@@ -661,14 +709,62 @@ async function eksporterExcel() {
 
 // ---------- Ny / endre kvittering ----------
 let redigerer = null; // { id, aar }
+// ---------- Rydd i forslag (like tekster) ----------
+// «AAP- Arbeidsavklaringspenger» og «aap arbeidsavklaringspenger» blir samme nøkkel
+function kompakt(s) { return (s || '').toLowerCase().replace(/&/g, 'og').replace(/[^0-9a-zæøåäöéü]+/g, ''); }
+function likhet(a, b) {
+  const m = a.length, n = b.length, L0 = Math.max(m, n);
+  if (!L0 || Math.abs(m - n) > L0 * 0.15) return 0;
+  let forrige = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const rad = [i];
+    for (let j = 1; j <= n; j++) rad[j] = Math.min(forrige[j] + 1, rad[j - 1] + 1, forrige[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    forrige = rad;
+  }
+  return 1 - forrige[n] / L0;
+}
+function tekstTelling() {
+  const cnt = new Map();
+  for (const d of Object.values(L.hent().aar)) for (const t of d.transaksjoner || []) { const k = (t.tekst || '').trim(); if (k) cnt.set(k, (cnt.get(k) || 0) + 1); }
+  return cnt;
+}
+function finnLikeTekster() {
+  const cnt = tekstTelling();
+  const ikke = new Set(L.hent().oppsett?.ikkeLike || []);
+  const grp = new Map();
+  for (const k of cnt.keys()) { const n = kompakt(k); if (!n) continue; if (!grp.has(n)) grp.set(n, []); grp.get(n).push(k); }
+  const nokler = [...grp.keys()];
+  const far = new Map(nokler.map((k) => [k, k]));
+  const rot = (k) => { while (far.get(k) !== k) k = far.get(k); return k; };
+  const botter = new Map();
+  for (const k of nokler) { const b = k.slice(0, 3); if (!botter.has(b)) botter.set(b, []); botter.get(b).push(k); }
+  for (const liste of botter.values()) for (let i = 0; i < liste.length; i++) for (let j = i + 1; j < liste.length; j++) {
+    const a = liste[i], b = liste[j];
+    if (Math.min(a.length, b.length) >= 6 && likhet(a, b) >= 0.88) far.set(rot(a), rot(b));
+  }
+  const samlet = new Map();
+  for (const k of nokler) { const r = rot(k); if (!samlet.has(r)) samlet.set(r, []); samlet.get(r).push(...grp.get(k)); }
+  return [...samlet.values()].filter((v) => v.length > 1)
+    .map((v) => v.sort((a, b) => cnt.get(b) - cnt.get(a)).map((t) => ({ tekst: t, antall: cnt.get(t) })))
+    .filter((v) => !ikke.has(v.map((x) => x.tekst).sort().join('|')))
+    .sort((a, b) => b.reduce((s, x) => s + x.antall, 0) - a.reduce((s, x) => s + x.antall, 0));
+}
+async function slaaSammen(fra, til) {
+  const fraSett = new Set(fra);
+  for (const [aar, d] of Object.entries(L.hent().aar)) {
+    if (!(d.transaksjoner || []).some((t) => fraSett.has((t.tekst || '').trim()) && t.tekst !== til)) continue;
+    await lagre(+aar, (x) => { for (const t of x.transaksjoner) if (fraSett.has((t.tekst || '').trim()) && t.tekst !== til) { t.tekstOpprinnelig ??= t.tekst; t.tekst = til; } });
+  }
+}
 function tekstForslag() {
   // Per tekst: antall ganger brukt, siste kategori, siste beløp og siste dato (nyeste først)
   const kart = new Map();
   const alle = Object.values(L.hent().aar).flatMap((d) => d.transaksjoner || []).sort((a, b) => b.d.localeCompare(a.d));
+  const cnt = tekstTelling();
   for (const t of alle) {
     const k = (t.tekst || '').trim(); if (!k) continue;
-    const n = k.toLowerCase(); const f = kart.get(n);
-    if (f) { f.antall++; continue; }
+    const n = kompakt(k) || k.toLowerCase(); const f = kart.get(n);
+    if (f) { f.antall++; if (cnt.get(k) > cnt.get(f.tekst)) f.tekst = k; continue; }
     if (t.kat == null) continue;
     kart.set(n, { tekst: k, kat: t.kat, inn: !!t.inn && !t.ut, belop: Math.abs((t.ut || 0) - (t.inn || 0)) || t.ut || t.inn || 0, d: t.d, antall: 1 });
   }

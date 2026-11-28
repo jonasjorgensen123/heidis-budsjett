@@ -239,3 +239,15 @@ html.stor-skrift .meny nav a { padding-left: .6rem; padding-right: .6rem; }
   .tabell-wrap:not(.regnskap-wrap) thead th { position: sticky; top: var(--topp-h, 80px); z-index: 4; background: var(--kort); box-shadow: inset 0 -2px 0 var(--linje); }
 }
 @media (max-width: 1400px) { html.stor-skrift .budsjett-tabell [data-felt=navn] { width: 160px !important; } html.stor-skrift .budsjett-tabell select[data-felt=kat] { width: 175px !important; } html.stor-skrift .budsjett-tabell th, html.stor-skrift .budsjett-tabell td { padding-left: .35rem; padding-right: .35rem; } }
+
+/* Rydd i forslag */
+#ryddDetaljer > summary { display: inline-block; list-style: none; margin-bottom: .8rem; }
+#ryddDetaljer > summary::-webkit-details-marker { display: none; }
+.rydd-gruppe { border: 2px solid var(--linje); border-radius: 12px; padding: .7rem .9rem; margin-bottom: .9rem; }
+.rydd-rad { display: flex; align-items: center; gap: 1rem; padding: .25rem 0; border-bottom: 1px solid var(--linje); }
+.rydd-navn { flex: 1; margin: 0; display: flex; align-items: center; gap: .5rem; font-weight: 600; cursor: pointer; }
+.rydd-navn input[type=radio] { width: 1.3em; height: 1.3em; margin: 0; flex: none; }
+.rydd-med { margin: 0; white-space: nowrap; display: flex; align-items: center; gap: .3rem; font-weight: 500; }
+.rydd-med input { width: 1.2em; height: 1.2em; margin: 0; }
+.rydd-egen { margin: 0; max-width: 320px; }
+.rydd-gruppe .knapper { margin-top: .6rem; }
