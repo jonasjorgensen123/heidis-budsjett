@@ -55,7 +55,7 @@
 
   <!-- Ny / endre postering -->
   <dialog id="dlgPost" class="dialog">
-    <form id="postSkjema" method="dialog">
+    <form id="postSkjema" method="dialog" autocomplete="off">
       <h3 id="postTittel">Ny kvittering</h3>
       <div class="vippe" role="radiogroup">
         <label><input type="radio" name="retning" value="ut" checked><span>Utgift</span></label>
@@ -66,13 +66,13 @@
         <div id="tekstListe" class="kombo-liste" role="listbox" hidden></div>
       </div>
       <div class="rad2">
-        <label>Beløp (kr) <input id="pBelop" inputmode="decimal" placeholder="0" required></label>
-        <label>Dato <input id="pDato" type="date" required></label>
+        <label>Beløp (kr) <input id="pBelop" inputmode="decimal" autocomplete="off" placeholder="F.eks. 249,90" required></label>
+        <label>Dato <input id="pDato" type="date" autocomplete="off" required></label>
       </div>
       <label>Kategori <select id="pKat" required></select></label>
       <p class="demp liten" id="pHint"></p>
       <details class="mer"><summary>Mer</summary>
-        <label>Arkivreferanse / notat <input id="pNotat" placeholder="Valgfritt"></label>
+        <label>Arkivreferanse / notat <input id="pNotat" autocomplete="off" placeholder="Valgfritt"></label>
       </details>
       <div class="knapper">
         <button class="knapp fare" type="button" id="pSlett" hidden>Slett</button>
