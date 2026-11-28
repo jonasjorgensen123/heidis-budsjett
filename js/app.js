@@ -298,7 +298,7 @@ const budsjett = {
             const forventet = (+p.belop || 0) * mndGatt / 12;
             const andel = p.belop ? (f || 0) / p.belop : 0;
             return `<tr data-i="${i}" class="flyttbar">
-              <td class="flytt"><span class="grep" draggable="true" title="Dra for å flytte">⠿</span><button class="pilknapp" data-handling="flyttPost" data-i="${i}" data-til="-1" title="Flytt opp" ${i === 0 ? 'disabled' : ''}>▲</button><button class="pilknapp" data-handling="flyttPost" data-i="${i}" data-til="1" title="Flytt ned" ${i === b.poster.length - 1 ? 'disabled' : ''}>▼</button></td>
+              <td class="flytt"><span class="grep" draggable="true" title="Hold inne og dra for å flytte">⠿</span></td>
               <td><input data-felt="navn" value="${esc(p.navn)}" style="width:190px"></td>
               <td><input class="tall" data-felt="belop" inputmode="decimal" value="${fmt2.format(+p.belop || 0)}" style="width:115px"></td>
               <td class="tall">${n0((+p.belop || 0) / 12)}</td>
@@ -356,6 +356,23 @@ const budsjett = {
       tr.addEventListener('dragover', (e) => { if (fra == null) return; e.preventDefault(); $$('tr.flyttbar').forEach((t) => t.classList.toggle('over', t === tr)); });
       tr.addEventListener('drop', async (e) => {
         e.preventDefault(); const til = +tr.dataset.i; const f = fra; fra = null;
+        if (f == null || f === til) return;
+        await lagreB((b) => { const [p] = b.poster.splice(f, 1); b.poster.splice(til, 0, p); });
+        tegn();
+      });
+    });
+    // Samme med fingeren på telefon/nettbrett
+    $$('tr.flyttbar .grep').forEach((g) => {
+      let mal = null;
+      g.addEventListener('touchstart', (e) => { fra = +g.closest('tr').dataset.i; g.closest('tr').classList.add('drar'); e.preventDefault(); }, { passive: false });
+      g.addEventListener('touchmove', (e) => {
+        e.preventDefault(); const t = e.touches[0];
+        mal = document.elementFromPoint(t.clientX, t.clientY)?.closest('tr.flyttbar') || mal;
+        $$('tr.flyttbar').forEach((r) => r.classList.toggle('over', r === mal));
+      }, { passive: false });
+      g.addEventListener('touchend', async () => {
+        $$('tr.flyttbar').forEach((r) => r.classList.remove('drar', 'over'));
+        const f = fra, til = mal ? +mal.dataset.i : f; fra = null; mal = null;
         if (f == null || f === til) return;
         await lagreB((b) => { const [p] = b.poster.splice(f, 1); b.poster.splice(til, 0, p); });
         tegn();
@@ -570,12 +587,6 @@ document.addEventListener('click', async (e) => {
   if (a === 'kopierBudsjett') { const fra = L.hent().aar[h.dataset.fra].budsjett; await lagre(S.aar, (d) => { d.budsjett = JSON.parse(JSON.stringify(fra)); }); tegn(); }
   if (a === 'nyttBudsjett') { await lagre(S.aar, (d) => { d.budsjett = { poster: [{ id: nyId(), navn: 'Mat', belop: 0, kat: 31 }], lonn: {} }; }); tegn(); }
   if (a === 'nyPost') { await lagre(S.aar, (d) => { d.budsjett.poster.push({ id: nyId(), navn: 'Ny post', belop: 0 }); }); tegn(); }
-  if (a === 'flyttPost') {
-    const i = +h.dataset.i, j = i + +h.dataset.til;
-    await lagre(S.aar, (d) => { const p = d.budsjett.poster; if (j < 0 || j >= p.length) return; [p[i], p[j]] = [p[j], p[i]]; });
-    tegn();
-    setTimeout(() => $(`[data-handling="flyttPost"][data-i="${j}"][data-til="${h.dataset.til}"]`)?.focus(), 30);
-  }
   if (a === 'slettPost') { if (confirm('Fjerne denne budsjettposten?')) { await lagre(S.aar, (d) => { d.budsjett.poster.splice(+h.dataset.i, 1); }); tegn(); } }
   if (a === 'tema') { settTema(h.dataset.tema); tegn(); }
   if (a === 'skrift') { settSkrift(h.dataset.str); tegn(); }
