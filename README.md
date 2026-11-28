@@ -11,8 +11,8 @@ Enkel budsjett- og regnskapsapp for Heidi, laget for å erstatte Excel-budsjette
 
 | Excel-ark | I appen |
 |---|---|
-| Input | Posteringer (søk, filter, ny/endre/slett, kategoriforslag ut fra tekst) |
-| Regnskap | Regnskap: alle kategorier per måned, totalt og snitt, klikk for å se posteringene |
+| Input | Kvitteringer (søk, filter, ny/endre/slett, kategoriforslag ut fra tekst) |
+| Regnskap | Regnskap: alle kategorier per måned, totalt og snitt, klikk for å se kvitteringene |
 | Oversikt | Formue og lån: personalia, bolig, bil, bank, gjeld, inntekt før skatt |
 | Lån | Formue og lån: lånekalkulator (2–3,5 × inntekt, egenkapital med/uten BSU, dokumentavgift) |
 | Regnskap2 / Stats2 | Analyse: utvikling over år, hvor går pengene, topp 10, 50/30/20, 60 %-løsningen, sparing |

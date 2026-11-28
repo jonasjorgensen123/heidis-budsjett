@@ -46,17 +46,17 @@
           <button class="ikonknapp" id="aarNeste" aria-label="Neste år">›</button>
         </div>
         <h2 id="sidetittel"></h2>
-        <button class="knapp hoved" id="nyKnapp">＋ Ny postering</button>
+        <button class="knapp hoved" id="nyKnapp">＋ Ny kvittering</button>
       </header>
       <main id="side"></main>
     </div>
-    <button class="fab" id="fab" aria-label="Ny postering">＋</button>
+    <button class="fab" id="fab" aria-label="Ny kvittering">＋</button>
   </div>
 
   <!-- Ny / endre postering -->
   <dialog id="dlgPost" class="dialog">
     <form id="postSkjema" method="dialog">
-      <h3 id="postTittel">Ny postering</h3>
+      <h3 id="postTittel">Ny kvittering</h3>
       <div class="vippe" role="radiogroup">
         <label><input type="radio" name="retning" value="ut" checked><span>Utgift</span></label>
         <label><input type="radio" name="retning" value="inn"><span>Inntekt</span></label>
@@ -82,7 +82,7 @@
     </form>
   </dialog>
 
-  <!-- Liste over posteringer (fra Regnskap-celle) -->
+  <!-- Liste over kvitteringer (fra Regnskap-celle) -->
   <dialog id="dlgListe" class="dialog bred">
     <h3 id="listeTittel"></h3>
     <div id="listeInnhold"></div>

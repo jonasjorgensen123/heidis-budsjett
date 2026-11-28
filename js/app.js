@@ -53,7 +53,7 @@ async function lagre(aar, endre, stille = true) {
 
 // ---------- Navigasjon ----------
 const SIDER = [
-  ['oversikt', '🏠', 'Oversikt'], ['posteringer', '🧾', 'Posteringer'], ['regnskap', '📅', 'Regnskap'],
+  ['oversikt', '🏠', 'Oversikt'], ['posteringer', '🧾', 'Kvitteringer'], ['regnskap', '📅', 'Regnskap'],
   ['budsjett', '🎯', 'Budsjett'], ['analyse', '📊', 'Analyse'], ['formue', '🏦', 'Formue og lån'], ['innstillinger', '⚙️', 'Innstillinger'],
 ];
 function tegnNav() {
@@ -101,8 +101,8 @@ const oversikt = {
     const siste = [...d.transaksjoner].sort((a, b) => b.d.localeCompare(a.d)).slice(0, 6);
     const mangler = d.transaksjoner.filter((t) => t.kat == null).length;
     return `
-      ${mangler ? `<div class="advarsel">${mangler} postering${mangler > 1 ? 'er' : ''} mangler kategori og telles ikke med. <a href="#posteringer" data-filter-mangler>Vis dem</a></div>` : ''}
-      ${!d.transaksjoner.length ? `<div class="info">Ingen posteringer i ${S.aar} ennå. Trykk «＋ Ny postering» for å begynne${alleAar().length > 1 ? ', eller bla til et tidligere år øverst' : ''}.</div>` : ''}
+      ${mangler ? `<div class="advarsel">${mangler} kvittering${mangler > 1 ? 'er' : ''} mangler kategori og telles ikke med. <a href="#posteringer" data-filter-mangler>Vis dem</a></div>` : ''}
+      ${!d.transaksjoner.length ? `<div class="info">Ingen kvitteringer i ${S.aar} ennå. Trykk «＋ Ny kvittering» for å begynne${alleAar().length > 1 ? ', eller bla til et tidligere år øverst' : ''}.</div>` : ''}
       <div class="grid g4 mb">
         ${nokkel('Inntekter ' + S.aar, kr(r.totInntekt), `${MND[m]}: ${kr(r.inntekt[m])}`)}
         ${nokkel('Utgifter ' + S.aar, kr(r.totUtgifter), `${MND[m]}: ${kr(r.utgifter[m])}`)}
@@ -110,14 +110,11 @@ const oversikt = {
         ${bud ? nokkel('Budsjett hittil i år', kr(budHittil), `Brukt ${kr(utgHittil)} (${pst(budHittil ? utgHittil / budHittil : 0)})`)
               : nokkel('Utgifter i fjor, samme periode', kr(fjorUtgHittil), fjorUtgHittil ? `Endring: ${pst((utgHittil - fjorUtgHittil) / fjorUtgHittil)}` : '')}
       </div>
-      <div class="grid g2 mb">
-        <div class="kort"><h3>Måned for måned</h3><div class="graf"><canvas id="gMnd"></canvas></div>
-          <p class="demp liten">Røde tall betyr at du har brukt mer enn du har tjent den måneden.</p></div>
-        <div class="kort"><h3>Hvor går pengene?</h3><div class="graf"><canvas id="gHvor"></canvas></div></div>
-      </div>
+      <div class="kort mb"><h3>Måned for måned</h3><div class="graf"><canvas id="gMnd"></canvas></div>
+        <p class="demp liten">Røde tall betyr at du har brukt mer enn du har tjent den måneden.</p></div>
       <div class="kort">
-        <h3>Siste posteringer <span class="fyll"></span><a class="lenke liten" href="#posteringer">Se alle</a></h3>
-        ${siste.length ? siste.map(postRad).join('') : '<p class="demp">Ingen posteringer ennå.</p>'}
+        <h3>Siste kvitteringer <span class="fyll"></span><a class="lenke liten" href="#posteringer">Se alle</a></h3>
+        ${siste.length ? siste.map(postRad).join('') : '<p class="demp">Ingen kvitteringer ennå.</p>'}
       </div>`;
   },
   etter(d, r) {
@@ -131,7 +128,6 @@ const oversikt = {
       ] },
       options: { scales: { y: { ticks: krTick } }, plugins: { tooltip: krTooltip } },
     });
-    hvorGrafen($('#gHvor'), r);
   },
 };
 function nokkel(etikett, verdi, under = '') {
@@ -158,7 +154,7 @@ function postRad(t) {
   </div>`;
 }
 
-// ---------- Posteringer ----------
+// ---------- Kvitteringer ----------
 const posteringer = {
   html(d) {
     const kat = kategorier();
@@ -178,11 +174,11 @@ const posteringer = {
         <label>Kategori <select id="filterKat"><option value="">Alle</option><option value="mangler" ${S.filterKat === 'mangler' ? 'selected' : ''}>Mangler kategori</option>${katValg(kat, S.filterKat, true)}</select></label>
         <label>Måned <select id="filterMnd"><option value="">Hele året</option>${MND.map((m, i) => `<option value="${i + 1}" ${+S.filterMnd === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
       </div>
-      <p class="demp liten">${liste.length} posteringer · inntekter <b class="pluss">${kr(sumInn)}</b> · utgifter <b>${kr(sumUt)}</b></p>
+      <p class="demp liten">${liste.length} kvitteringer · inntekter <b class="pluss">${kr(sumInn)}</b> · utgifter <b>${kr(sumUt)}</b></p>
       ${Object.keys(perMnd).sort().reverse().map((m) => {
         const ut = perMnd[m].reduce((s, t) => s + (erInntekt(t.kat) ? 0 : B.belopFor(t)), 0);
         return `<div class="mnd-tittel"><h4>${MND[+m - 1]}</h4><span class="demp liten">Utgifter ${kr(ut)}</span></div>${perMnd[m].map(postRad).join('')}`;
-      }).join('') || '<p class="demp">Ingen posteringer passer søket.</p>'}
+      }).join('') || '<p class="demp">Ingen kvitteringer passer søket.</p>'}
     </div>`;
   },
   etter() {
@@ -220,7 +216,7 @@ const regnskap = {
       return rad(katNavn(g), r.gruppe[g], 'g' + g, '', 'gruppe' + (apen ? ' apen' : '')) +
         (apen ? under.map((k) => rad(k.kode === g ? katNavn(g) + ' (generelt)' : k.navn, r.kat[k.kode] || new Array(12).fill(0), k.kode, '', 'under')).join('') : '');
     };
-    return `<div class="info">Klikk på en hovedpost for å se underpostene, og på et tall for å se posteringene bak det. «Snitt» er per måned med registrert inntekt (${r.mndMedData} mnd).</div>
+    return `<div class="info">Klikk på en hovedpost for å se underpostene, og på et tall for å se kvitteringene bak det. «Snitt» er per måned med registrert inntekt (${r.mndMedData} mnd).</div>
     <div class="kort"><div class="tabell-wrap"><table class="regnskap">
       <thead><tr><th></th>${MND3.map((m) => `<th class="tall">${m}</th>`).join('')}<th class="tall">Totalt</th><th class="tall">Snitt</th></tr></thead>
       <tbody>
@@ -250,7 +246,7 @@ const regnskap = {
 function visListe(tittel, liste) {
   $('#listeTittel').textContent = tittel;
   const sum = liste.reduce((s, t) => s + B.belopFor(t), 0);
-  $('#listeInnhold').innerHTML = (liste.map(postRad).join('') || '<p class="demp">Ingen posteringer.</p>') +
+  $('#listeInnhold').innerHTML = (liste.map(postRad).join('') || '<p class="demp">Ingen kvitteringer.</p>') +
     `<p class="tall"><b>Sum: ${kr2(sum)}</b></p>`;
   $('#dlgListe').showModal();
 }
@@ -334,7 +330,7 @@ const budsjett = {
               <td class="tall ${fortegn((+b.anslagInntekt || 0) - (+b.anslagUtgifter || 0))}">${n0((+b.anslagInntekt || 0) - (+b.anslagUtgifter || 0))}</td>
               <td class="tall ${fortegn(r.totResultat)}">${n0(r.totResultat)}</td></tr>
           </tbody></table></div>
-          <p class="demp liten">«Faktisk» er alt som er registrert under Posteringer i ${S.aar}, inkludert sparing.</p>
+          <p class="demp liten">«Faktisk» er alt som er registrert under Kvitteringer i ${S.aar}, inkludert sparing.</p>
         </div>
       </div>`;
   },
@@ -487,7 +483,7 @@ const innstillinger = {
     const antall = Object.values(L.hent().aar).reduce((s, d) => s + (d.transaksjoner?.length || 0), 0);
     return `
       <div class="kort"><h3>Sikkerhetskopi</h3>
-        <p>Alle data (${Object.keys(L.hent().aar).length} år, ${fmt0.format(antall)} posteringer) lagres trygt i skyen og synkes mellom PC og mobil. I tillegg tas det automatisk backup hver natt til skrivebordet på JS Claude.</p>
+        <p>Alle data (${Object.keys(L.hent().aar).length} år, ${fmt0.format(antall)} kvitteringer) lagres trygt i skyen og synkes mellom PC og mobil. I tillegg tas det automatisk backup hver natt til skrivebordet på JS Claude.</p>
         <div class="knapper">
           <button class="knapp hoved" data-handling="lastNed">⬇ Last ned backup (JSON)</button>
           <button class="knapp" data-handling="excel">⬇ Eksporter til Excel</button>
@@ -567,7 +563,7 @@ async function eksporterExcel() {
     const d = aarData(aar);
     const rader = [['Dato', 'Tekst', 'Ut', 'Inn', 'Kode', 'Kategori', 'Notat']].concat(
       [...d.transaksjoner].sort((a, b) => a.d.localeCompare(b.d)).map((t) => [t.d, t.tekst, t.ut || '', t.inn || '', t.kat ?? '', katNavn(t.kat), [t.ref, t.notat].filter(Boolean).join(' ')]));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rader), `Posteringer ${aar}`);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rader), `Kvitteringer ${aar}`);
     const r = B.regnskap(d.transaksjoner);
     const reg = [['Kode', 'Kategori', ...MND3, 'Totalt']];
     const linje = (k, navn, arr) => reg.push([k, navn, ...arr.map((v) => Math.round(v * 100) / 100), Math.round(arr.reduce((a, b) => a + b, 0) * 100) / 100]);
@@ -578,7 +574,7 @@ async function eksporterExcel() {
   XLSX.writeFile(wb, `heidis-budsjett-${idag()}.xlsx`);
 }
 
-// ---------- Ny / endre postering ----------
+// ---------- Ny / endre kvittering ----------
 let redigerer = null; // { id, aar }
 function tekstForslag() {
   // Siste kategori og retning per tekst, nyeste først
@@ -593,7 +589,7 @@ function apnePost(id = null, aar = S.aar) {
   $('#tekstListe').innerHTML = [...forslag.values()].slice(0, 600).map((f) => `<option value="${esc(f.tekst)}">`).join('');
   redigerer = id ? { id, aar } : null;
   const t = id ? aarData(aar).transaksjoner.find((x) => x.id === id) : null;
-  $('#postTittel').textContent = t ? 'Endre postering' : 'Ny postering';
+  $('#postTittel').textContent = t ? 'Endre kvittering' : 'Ny kvittering';
   $('#pSlett').hidden = !t; $('#pLagreNy').hidden = !!t;
   const inn = t ? (erInntekt(t.kat) || (!t.ut && !!t.inn)) : false;
   $(`input[name=retning][value=${inn ? 'inn' : 'ut'}]`).checked = true;
@@ -648,7 +644,7 @@ $('#postSkjema').addEventListener('submit', (e) => { e.preventDefault(); lagrePo
 $('#pLagreNy').addEventListener('click', () => lagrePost(true));
 $('#pAvbryt').addEventListener('click', () => $('#dlgPost').close());
 $('#pSlett').addEventListener('click', async () => {
-  if (!redigerer || !confirm('Slette denne posteringen?')) return;
+  if (!redigerer || !confirm('Slette denne kvitteringen?')) return;
   const { id, aar } = redigerer;
   await lagre(aar, (d) => { d.transaksjoner = d.transaksjoner.filter((x) => x.id !== id); });
   $('#dlgPost').close(); toast('Slettet'); tegn();
