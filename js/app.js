@@ -84,6 +84,8 @@ const F = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).
 function tema() { try { return localStorage.getItem('hb-tema') || 'blaa'; } catch { return 'blaa'; } }
 function settTema(v) { try { localStorage.setItem('hb-tema', v); } catch {} document.documentElement.dataset.tema = v; }
 settTema(tema());
+// Høyden på topplinjen, så tabelloverskrifter kan stå fast rett under den
+{ const t = document.querySelector(".topp"); if (t) new ResizeObserver(() => document.documentElement.style.setProperty("--topp-h", t.offsetHeight + "px")).observe(t); }
 function skrift() { try { return localStorage.getItem('hb-skrift') || 'normal'; } catch { return 'normal'; } }
 function settSkrift(v) { try { localStorage.setItem('hb-skrift', v); } catch {} document.documentElement.classList.toggle('stor-skrift', v === 'stor'); }
 settSkrift(skrift());

@@ -232,3 +232,10 @@ main { max-width: none; padding: 1rem 1.1rem; }
 html.stor-skrift .app { grid-template-columns: 215px 1fr; }
 html.stor-skrift .meny nav a { padding-left: .6rem; padding-right: .6rem; }
 @media (max-width: 760px) { .regnskap tr > :nth-last-child(1):not([colspan]), .regnskap tr > :nth-last-child(2):not([colspan]) { position: static; } .regnskap th:first-child, .regnskap td:first-child { width: 9em; } }
+
+/* Kolonneoverskrifter i tabeller følger med nedover når siden rulles (PC) */
+@media (min-width: 761px) {
+  .tabell-wrap:not(.regnskap-wrap) { overflow: visible; }
+  .tabell-wrap:not(.regnskap-wrap) thead th { position: sticky; top: var(--topp-h, 80px); z-index: 4; background: var(--kort); box-shadow: inset 0 -2px 0 var(--linje); }
+}
+@media (max-width: 1400px) { html.stor-skrift .budsjett-tabell [data-felt=navn] { width: 160px !important; } html.stor-skrift .budsjett-tabell select[data-felt=kat] { width: 175px !important; } html.stor-skrift .budsjett-tabell th, html.stor-skrift .budsjett-tabell td { padding-left: .35rem; padding-right: .35rem; } }
