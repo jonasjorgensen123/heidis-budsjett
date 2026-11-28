@@ -261,3 +261,9 @@ html.stor-skrift .meny nav a { padding-left: .6rem; padding-right: .6rem; }
 .vippe label.inn input:checked + span { background: #006b2c; color: #fff; }
 /* Regnskap: overskriftene for Totalt og Snitt skal ligge over tallene når man ruller */
 .regnskap thead tr > th:nth-last-child(1):not([colspan]), .regnskap thead tr > th:nth-last-child(2):not([colspan]) { z-index: 4; top: 0; }
+
+.rydd-tittel { font-size: .95rem; margin-bottom: .3rem; }
+.rydd-rest { font-weight: 500; font-size: .9rem; color: var(--info-tekst); }
+.rydd-tom { display: inline-block; width: 1.3em; flex: none; }
+.rydd-navn { align-items: flex-start; }
+.rydd-navn input[type=radio] { margin-top: .2em; }

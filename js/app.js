@@ -550,16 +550,21 @@ const formue = {
 
 // ---------- Innstillinger ----------
 function ryddKort() {
-  S.ryddGrupper = finnLikeTekster();
+  const butikker = finnButikkGrupper();
+  const dekket = new Map(); butikker.forEach((g2, i) => g2.varianter.forEach((x) => dekket.set(x.tekst, i)));
+  const skriv = finnLikeTekster().filter((v) => new Set(v.map((x) => dekket.get(x.tekst) ?? x.tekst)).size > 1)
+    .map((v) => ({ type: 'skriv', navn: v, varianter: v }));
+  S.ryddGrupper = [...butikker, ...skriv];
   const g = S.ryddGrupper;
   const endret = Object.values(L.hent().aar).some((d) => (d.transaksjoner || []).some((t) => t.tekstOpprinnelig != null));
   return `<div class="kort" id="rydd"><h3>Rydd i forslag under «Hva?»</h3>
-    <p>Her er tekster som ser ut til å være det samme, skrevet litt forskjellig. For hver gruppe: velg den riktige skrivemåten (eller skriv en ny), og trykk «Slå sammen». Da får alle kvitteringene samme navn, og det blir bare ett forslag i lista. Beløp, datoer og kategorier endres ikke.</p>
+    <p>Her er tekster som ser ut til å være samme butikk eller det samme, skrevet litt forskjellig. For hver gruppe: velg riktig navn (eller skriv et nytt), og trykk «Slå sammen». Alle kvitteringene får da samme navn, og det blir bare ett forslag i lista. Det som stod etter butikknavnet (f.eks. sted eller vare) flyttes til notatet. Beløp, datoer og kategorier endres ikke.</p>
     <p class="demp liten">Ta bort haken på en tekst som ikke hører med. Trykk «Ikke like» hvis gruppen ikke er det samme, så vises den ikke igjen.</p>
     ${g.length ? `<details ${S.ryddApen ? 'open' : ''} id="ryddDetaljer"><summary class="knapp">Vis ${g.length} grupper</summary>
-      ${g.map((v, gi) => `<div class="rydd-gruppe">
-        ${v.map((x, vi) => `<div class="rydd-rad">
-          <label class="rydd-navn"><input type="radio" name="rg${gi}" value="${vi}" ${vi === 0 ? 'checked' : ''}> ${esc(x.tekst)} <span class="demp">(${x.antall} stk)</span></label>
+      ${g.map((gr, gi) => `<div class="rydd-gruppe">
+        <div class="rydd-tittel">${gr.type === 'butikk' ? `Samme butikk: <b>${esc(gr.navn[0].tekst)}</b>` : 'Samme tekst, skrevet forskjellig'}</div>
+        ${gr.varianter.map((x, vi) => `<div class="rydd-rad">
+          <label class="rydd-navn">${gr.type === 'skriv' || gr.navn.some((n) => n.tekst === x.tekst) ? `<input type="radio" name="rg${gi}" value="${vi}" ${vi === 0 ? 'checked' : ''}>` : '<span class="rydd-tom"></span>'} <span>${esc(x.tekst)} <span class="demp">(${x.antall} stk)</span>${x.rest ? `<br><span class="rydd-rest">→ notat: «${esc(x.rest)}»</span>` : ''}</span></label>
           <label class="rydd-med"><input type="checkbox" data-med="${gi}" value="${vi}" checked> Ta med</label></div>`).join('')}
         <div class="rydd-rad"><label class="rydd-navn"><input type="radio" name="rg${gi}" value="egen"> Eget navn: <input class="rydd-egen" data-egen="${gi}" placeholder="Skriv riktig navn" autocomplete="off"></label></div>
         <div class="knapper"><button class="knapp hoved" data-handling="slaaSammen" data-g="${gi}">Slå sammen</button><button class="knapp" data-handling="ikkeLike" data-g="${gi}">Ikke like</button></div>
@@ -637,27 +642,32 @@ document.addEventListener('click', async (e) => {
   const a = h.dataset.handling;
   if (a === 'loggUt') return L.loggUt();
   if (a === 'slaaSammen') {
-    const gi = +h.dataset.g, v = S.ryddGrupper[gi];
+    const gi = +h.dataset.g, gr = S.ryddGrupper[gi], v = gr.varianter;
     const valg = $(`input[name=rg${gi}]:checked`)?.value;
     const med = $$(`[data-med="${gi}"]:checked`).map((c) => v[+c.value].tekst);
     const til = valg === 'egen' ? $(`[data-egen="${gi}"]`).value.trim() : v[+valg].tekst;
     if (!til) { alert('Skriv inn det riktige navnet først.'); return; }
-    if (valg !== 'egen' && !med.includes(til)) { alert('Teksten du har valgt som riktig må ha hake for «Ta med».'); return; }
     if (med.length < (valg === 'egen' ? 1 : 2)) { alert('Velg minst to tekster å slå sammen.'); return; }
-    const antall = v.filter((x) => med.includes(x) || med.includes(x.tekst)).reduce((s2, x) => s2 + (x.tekst === til ? 0 : x.antall), 0);
-    if (!confirm(`Gi ${antall} kvitteringer navnet «${til}»?`)) return;
-    S.ryddApen = true; await slaaSammen(med, til); toast('Slått sammen'); tegn();
+    const antall = v.filter((x) => med.includes(x.tekst)).reduce((s2, x) => s2 + (x.tekst === til && !x.rest ? 0 : x.antall), 0);
+    if (!confirm(`Gi ${antall} kvitteringer navnet «${til}»?${gr.type === 'butikk' ? ' Det som stod etter butikknavnet flyttes til notatet.' : ''}`)) return;
+    S.ryddApen = true;
+    if (gr.type === 'butikk') await slaaSammenButikk(gr, med, til); else await slaaSammen(med, til);
+    toast('Slått sammen'); tegn();
   }
   if (a === 'ikkeLike') {
-    const v = S.ryddGrupper[+h.dataset.g];
+    const gr = S.ryddGrupper[+h.dataset.g];
     const o = L.hent().oppsett || {};
-    S.ryddApen = true; await L.lagreOppsett({ ...o, ikkeLike: [...(o.ikkeLike || []), v.map((x) => x.tekst).sort().join('|')] }); tegn();
+    const nokkel = gr.type === 'butikk' ? 'b:' + gr.rot : gr.varianter.map((x) => x.tekst).sort().join('|');
+    S.ryddApen = true; await L.lagreOppsett({ ...o, ikkeLike: [...(o.ikkeLike || []), nokkel] }); tegn();
   }
   if (a === 'angreRydd') {
-    if (!confirm('Sette tilbake alle tekster til slik de var før du slo dem sammen?')) return;
+    if (!confirm('Sette tilbake alle tekster og notater til slik de var før du slo dem sammen?')) return;
     for (const [aar, d] of Object.entries(L.hent().aar)) {
       if (!(d.transaksjoner || []).some((t) => t.tekstOpprinnelig != null)) continue;
-      await lagre(+aar, (x) => { for (const t of x.transaksjoner) if (t.tekstOpprinnelig != null) { t.tekst = t.tekstOpprinnelig; delete t.tekstOpprinnelig; } });
+      await lagre(+aar, (x) => { for (const t of x.transaksjoner) if (t.tekstOpprinnelig != null) {
+        t.tekst = t.tekstOpprinnelig; delete t.tekstOpprinnelig;
+        if (t.notatOpprinnelig != null) { if (t.notatOpprinnelig) t.notat = t.notatOpprinnelig; else delete t.notat; delete t.notatOpprinnelig; }
+      } });
     }
     toast('Satt tilbake'); tegn();
   }
@@ -749,6 +759,55 @@ function finnLikeTekster() {
     .map((v) => v.sort((a, b) => cnt.get(b) - cnt.get(a)).map((t) => ({ tekst: t, antall: cnt.get(t) })))
     .filter((v) => !ikke.has(v.map((x) => x.tekst).sort().join('|')))
     .sort((a, b) => b.reduce((s, x) => s + x.antall, 0) - a.reduce((s, x) => s + x.antall, 0));
+}
+// Hvor i teksten slutter «butikknavnet» (n bokstaver/tall i kompakt form)? -1 hvis det ikke passer på et ordskille
+function navnSlutt(t, n) {
+  let acc = 0;
+  for (let i = 0; i < t.length; i++) {
+    acc += kompakt(t[i]).length;
+    if (acc === n) return i + 1 < t.length && kompakt(t[i + 1]) ? -1 : i + 1;
+    if (acc > n) return -1;
+  }
+  return -1;
+}
+function resten(t, n) { const i = navnSlutt(t, n); return i < 0 ? '' : t.slice(i).replace(/^[\s,.!:;\-–/+]+/, '').trim(); }
+function finnButikkGrupper() {
+  const cnt = tekstTelling();
+  const ikke = new Set(L.hent().oppsett?.ikkeLike || []);
+  const tekster = [...cnt.keys()];
+  const nokler = [...new Set(tekster.map(kompakt).filter((k) => k.length >= 3))].sort((a, b) => a.length - b.length);
+  const grp = new Map();
+  for (const t of tekster) {
+    const k = kompakt(t); if (!k) continue;
+    const rot = nokler.find((r) => k.startsWith(r) && (r === k || navnSlutt(t, r.length) > 0));
+    if (!rot) continue;
+    if (!grp.has(rot)) grp.set(rot, []);
+    grp.get(rot).push(t);
+  }
+  const ut = [];
+  for (const [rot, liste] of grp) {
+    if (liste.length < 2 || !liste.some((t) => kompakt(t) !== rot) || ikke.has('b:' + rot)) continue;
+    const stor = (t) => (t[0] !== t[0].toLowerCase() ? 1 : 0);
+    const navn = liste.filter((t) => kompakt(t) === rot).sort((a, b) => stor(b) - stor(a) || cnt.get(b) - cnt.get(a));
+    const andre = liste.filter((t) => kompakt(t) !== rot).sort((a, b) => cnt.get(b) - cnt.get(a));
+    ut.push({ type: 'butikk', rot, navn: navn.map((t) => ({ tekst: t, antall: cnt.get(t) })),
+      varianter: [...navn, ...andre].map((t) => ({ tekst: t, antall: cnt.get(t), rest: resten(t, rot.length) })) });
+  }
+  return ut.sort((a, b) => b.varianter.reduce((s2, x) => s2 + x.antall, 0) - a.varianter.reduce((s2, x) => s2 + x.antall, 0));
+}
+async function slaaSammenButikk(gruppe, med, til) {
+  const rest = new Map(gruppe.varianter.filter((x) => med.includes(x.tekst)).map((x) => [x.tekst, x.rest]));
+  for (const [aar, d] of Object.entries(L.hent().aar)) {
+    if (!(d.transaksjoner || []).some((t) => rest.has((t.tekst || '').trim()))) continue;
+    await lagre(+aar, (x) => {
+      for (const t of x.transaksjoner) {
+        const k = (t.tekst || '').trim(); if (!rest.has(k) || (t.tekst === til && !rest.get(k))) continue;
+        t.tekstOpprinnelig ??= t.tekst; t.notatOpprinnelig ??= t.notat ?? '';
+        t.tekst = til;
+        const r = rest.get(k); if (r) t.notat = [r, t.notat].filter(Boolean).join(' · ');
+      }
+    });
+  }
 }
 async function slaaSammen(fra, til) {
   const fraSett = new Set(fra);
