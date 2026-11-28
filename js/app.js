@@ -292,12 +292,13 @@ const budsjett = {
         <h3>Budsjettposter <span class="fyll"></span><button class="knapp liten" data-handling="nyPost">＋ Legg til post</button></h3>
         <p class="demp liten">Koble en post til en kategori for å se hva du faktisk har brukt. ${mndGatt ? `Forventet hittil i år er ${mndGatt} av 12 måneder.` : ''}</p>
         <div class="tabell-wrap"><table class="budsjett-tabell">
-          <thead><tr><th>Post</th><th>Kategori</th><th class="tall">Per år</th><th class="tall">Per mnd</th><th class="tall">Brukt ${S.aar}</th><th style="width:160px"></th><th></th></tr></thead>
+          <thead><tr><th title="Flytt">Flytt</th><th>Post</th><th>Kategori</th><th class="tall">Per år</th><th class="tall">Per mnd</th><th class="tall">Brukt ${S.aar}</th><th style="width:160px"></th><th></th></tr></thead>
           <tbody>${b.poster.map((p, i) => {
             const f = faktisk(p);
             const forventet = (+p.belop || 0) * mndGatt / 12;
             const andel = p.belop ? (f || 0) / p.belop : 0;
-            return `<tr data-i="${i}">
+            return `<tr data-i="${i}" class="flyttbar">
+              <td class="flytt"><span class="grep" draggable="true" title="Dra for å flytte">⠿</span><button class="pilknapp" data-handling="flyttPost" data-i="${i}" data-til="-1" title="Flytt opp" ${i === 0 ? 'disabled' : ''}>▲</button><button class="pilknapp" data-handling="flyttPost" data-i="${i}" data-til="1" title="Flytt ned" ${i === b.poster.length - 1 ? 'disabled' : ''}>▼</button></td>
               <td><input data-felt="navn" value="${esc(p.navn)}" style="width:220px"></td>
               <td><select data-felt="kat" style="width:300px"><option value="">(ingen)</option>${katValg(kat.filter((k) => !erInntekt(k.kode)), p.kat ?? '')}</select></td>
               <td><input class="tall" data-felt="belop" inputmode="decimal" value="${fmt2.format(+p.belop || 0)}" style="width:120px"></td>
@@ -306,7 +307,7 @@ const budsjett = {
               <td>${f == null ? '' : `<div class="linje ${andel > 1 ? 'over' : ''}" title="${pst(andel)} av årsbudsjettet"><span style="width:${Math.min(100, andel * 100)}%"></span></div>`}</td>
               <td><button class="ikonknapp" data-handling="slettPost" data-i="${i}" title="Fjern post">🗑</button></td></tr>`;
           }).join('')}
-          <tr class="sum"><td>Sum</td><td></td><td class="tall">${n0(sum)}</td><td class="tall">${n0(sum / 12)}</td>
+          <tr class="sum"><td></td><td>Sum</td><td></td><td class="tall">${n0(sum)}</td><td class="tall">${n0(sum / 12)}</td>
             <td class="tall">${n0(b.poster.reduce((s, p) => s + (faktisk(p) || 0), 0))}</td><td></td><td></td></tr>
           </tbody></table></div>
         <label style="margin-top:1rem">Notat <textarea data-bfelt="notat" rows="2">${esc(b.notat || '')}</textarea></label>
@@ -345,6 +346,21 @@ const budsjett = {
   },
   etter() {
     const lagreB = (endre) => lagre(S.aar, (d) => endre(d.budsjett));
+    // Dra og slipp for å endre rekkefølgen på budsjettpostene
+    let fra = null;
+    $$('tr.flyttbar .grep').forEach((g) => {
+      g.addEventListener('dragstart', (e) => { fra = +g.closest('tr').dataset.i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(fra)); g.closest('tr').classList.add('drar'); });
+      g.addEventListener('dragend', () => { $$('tr.flyttbar').forEach((t) => t.classList.remove('drar', 'over')); });
+    });
+    $$('tr.flyttbar').forEach((tr) => {
+      tr.addEventListener('dragover', (e) => { if (fra == null) return; e.preventDefault(); $$('tr.flyttbar').forEach((t) => t.classList.toggle('over', t === tr)); });
+      tr.addEventListener('drop', async (e) => {
+        e.preventDefault(); const til = +tr.dataset.i; const f = fra; fra = null;
+        if (f == null || f === til) return;
+        await lagreB((b) => { const [p] = b.poster.splice(f, 1); b.poster.splice(til, 0, p); });
+        tegn();
+      });
+    });
     $$('[data-i] [data-felt]').forEach((el) => el.addEventListener('change', async () => {
       const i = +el.closest('[data-i]').dataset.i, f = el.dataset.felt;
       await lagreB((b) => { b.poster[i][f] = f === 'belop' ? tolkTall(el.value) : f === 'kat' ? (el.value === '' ? null : +el.value) : el.value; });
@@ -554,6 +570,12 @@ document.addEventListener('click', async (e) => {
   if (a === 'kopierBudsjett') { const fra = L.hent().aar[h.dataset.fra].budsjett; await lagre(S.aar, (d) => { d.budsjett = JSON.parse(JSON.stringify(fra)); }); tegn(); }
   if (a === 'nyttBudsjett') { await lagre(S.aar, (d) => { d.budsjett = { poster: [{ id: nyId(), navn: 'Mat', belop: 0, kat: 31 }], lonn: {} }; }); tegn(); }
   if (a === 'nyPost') { await lagre(S.aar, (d) => { d.budsjett.poster.push({ id: nyId(), navn: 'Ny post', belop: 0 }); }); tegn(); }
+  if (a === 'flyttPost') {
+    const i = +h.dataset.i, j = i + +h.dataset.til;
+    await lagre(S.aar, (d) => { const p = d.budsjett.poster; if (j < 0 || j >= p.length) return; [p[i], p[j]] = [p[j], p[i]]; });
+    tegn();
+    setTimeout(() => $(`[data-handling="flyttPost"][data-i="${j}"][data-til="${h.dataset.til}"]`)?.focus(), 30);
+  }
   if (a === 'slettPost') { if (confirm('Fjerne denne budsjettposten?')) { await lagre(S.aar, (d) => { d.budsjett.poster.splice(+h.dataset.i, 1); }); tegn(); } }
   if (a === 'tema') { settTema(h.dataset.tema); tegn(); }
   if (a === 'skrift') { settSkrift(h.dataset.str); tegn(); }
