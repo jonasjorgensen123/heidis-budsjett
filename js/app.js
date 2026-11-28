@@ -37,11 +37,11 @@ const alleAar = () => {
 /** Data for et år. Finnes ikke året ennå, lages en mal basert på nærmeste tidligere år. */
 function aarData(aar) {
   const d = L.hent().aar[aar];
-  if (d) return { transaksjoner: [], profil: {}, lan: {}, sifo: {}, sparetips: { mal: 0, gjort: [] }, ...d };
+  if (d) return { transaksjoner: [], profil: {}, lan: {}, ...d };
   const tidligere = alleAar().filter((a) => a < aar && L.hent().aar[a]).pop();
   const f = tidligere ? L.hent().aar[tidligere] : {};
   const kopi = (o) => JSON.parse(JSON.stringify(o ?? {}));
-  return { transaksjoner: [], profil: kopi(f.profil), lan: kopi(f.lan), sifo: kopi(f.sifo), sparetips: { mal: 0, gjort: [] }, budsjett: f.budsjett ? kopi(f.budsjett) : undefined };
+  return { transaksjoner: [], profil: kopi(f.profil), lan: kopi(f.lan), budsjett: f.budsjett ? kopi(f.budsjett) : undefined };
 }
 async function lagre(aar, endre, stille = true) {
   const d = aarData(aar);
@@ -364,12 +364,6 @@ const analyse = {
   html(d, r) {
     const a = B.analyse(r);
     const t10 = B.topp10(r, kategorier());
-    const s = B.sifo(r, d.sifo);
-    const tips = B.sparetips(r, d.profil, d.sparetips?.gjort || []);
-    const kiosk = tips[4].rader.find((x) => x.id === 56);
-    if (kiosk && !kiosk.gjort) { kiosk.belop = B.kioskSum(d.transaksjoner, r); tips[4].sum += kiosk.belop; }
-    const tipsSum = tips.reduce((x, g) => x + g.sum, 0);
-    const mal = +d.sparetips?.mal || 0;
     const modell = (tittel, rader, id) => `<div class="kort"><h3>${tittel}</h3><div class="graf lav"><canvas id="${id}"></canvas></div>
       <table><thead><tr><th></th><th class="tall">Beløp</th><th class="tall">Faktisk</th><th class="tall">Ideelt</th></tr></thead><tbody>
       ${rader.map((x) => `<tr><td>${x.navn}</td><td class="tall">${n0(x.belop)}</td><td class="tall">${pst(x.faktisk)}</td><td class="tall">${pst(x.ideell)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -385,35 +379,10 @@ const analyse = {
       <h3>Budsjettmodeller</h3>
       <p class="demp">To kjente tommelfingerregler for hvordan inntekten bør fordeles, sammenlignet med hvordan du faktisk bruker pengene.</p>
       <div class="grid g2 mb">${modell('50/30/20 (Warren og Tyagi)', a.modell502030, 'gM1')}${modell('60 %-løsningen (Richard Jenkins)', a.modell60, 'gM2')}</div>
-      <div class="grid g2 mb">
-        <div class="kort"><h3>Sparing</h3>
+      <div class="kort"><h3>Sparing</h3>
           <table><tbody>${a.sparing.map(([n, v]) => `<tr><td>${n}</td><td class="tall">${n0(v)}</td></tr>`).join('')}
             <tr class="sum"><td>Sum sparing</td><td class="tall">${n0(a.oktLikviditet + a.sparingJustert)}</td></tr></tbody></table>
-          <p>Sparer du like mye hver måned i 10 år (snitt ${kr((a.oktLikviditet + a.sparingJustert) / (r.mndMedData || 1))}/mnd) til 3,35 % rente, har du <b>${kr(a.framtid10aar)}</b>.</p>
-          <p class="demp liten">«Økt likviditet» er overskuddet som ble stående på konto. Avdrag på billån er ikke ekte sparing med mindre lånet betales ned raskere enn bilen synker i verdi.</p>
-        </div>
-        <div class="kort"><h3>Gaver og veldedighet</h3>
-          <div class="graf lav"><canvas id="gVeld"></canvas></div>
-          <p class="demp liten">Andel av inntekten gitt bort (julegaver ikke medregnet), sammenlignet med kjente mål.</p>
-        </div>
-      </div>
-      <div class="kort"><h3>SIFO standardbudsjett</h3>
-        <p class="demp liten">Fyll inn SIFO-beløpene per måned for din husstand (finnes på <a href="https://www.oslomet.no/om/sifo/referansebudsjettet" target="_blank" rel="noopener">oslomet.no/sifo</a>). Snittet er per måned med registrert inntekt.</p>
-        <div class="tabell-wrap"><table><thead><tr><th></th><th class="tall">SIFO per mnd</th><th class="tall">Ditt snitt per mnd</th><th class="tall">Differanse</th></tr></thead><tbody>
-        ${s.rader.map((x) => `<tr><td>${x.navn}</td><td class="tall"><input class="tall" data-sifo="${x.id}" inputmode="decimal" value="${fmt0.format(x.sifo)}" style="width:110px;margin:0 0 0 auto"></td>
-          <td class="tall">${n0(x.snitt)}</td><td class="tall ${fortegn(x.diff)}">${n0(x.diff)}</td></tr>`).join('')}
-        <tr class="sum"><td>Totalt</td><td class="tall">${n0(s.totSifo)}</td><td class="tall">${n0(s.totSnitt)}</td><td class="tall ${fortegn(s.totDiff)}">${n0(s.totDiff)}</td></tr></tbody></table></div>
-      </div>
-      <div class="kort"><h3>Sparetips</h3>
-        <p class="demp liten">Anslått besparelse per år, regnet ut fra dine egne tall. Kryss av for det du allerede gjør.</p>
-        <div class="grid g3 mb">
-          <label>Hvor mye vil du spare i året? <input class="tall" id="spareMal" inputmode="decimal" value="${fmt0.format(mal)}"></label>
-          ${nokkel('Valgte sparetips', kr(tipsSum))}
-          ${nokkel('Igjen til målet', mal === 0 ? 'Legg inn mål' : mal - tipsSum <= 0 ? 'Målet er nådd 🎉' : kr(mal - tipsSum))}
-        </div>
-        ${tips.map((g) => `<h4>${g.navn} <span class="demp liten">· ${kr(g.sum)}</span></h4><table class="mb"><tbody>
-          ${g.rader.map((x) => `<tr><td><label style="margin:0;color:inherit;display:flex;align-items:center"><input type="checkbox" data-tips="${x.id}" ${x.gjort ? 'checked' : ''}>${esc(x.tekst)}</label></td>
-            <td class="tall ${x.gjort ? 'demp' : ''}">${x.gjort ? 'gjør allerede' : kr(x.belop)}</td></tr>`).join('')}</tbody></table>`).join('')}
+          <p class="demp liten">«Økt likviditet» er overskuddet som ble stående på konto.</p>
       </div>`;
   },
   etter(d, r) {
@@ -443,18 +412,6 @@ const analyse = {
       options: { scales: { y: { ticks: { callback: (v) => v + ' %' } } }, plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.raw.toFixed(1)} %` } } } },
     });
     mg('gM1', a.modell502030); mg('gM2', a.modell60);
-    const v = a.veldedighet;
-    graf($('#gVeld'), {
-      type: 'bar', data: { labels: ['Du', 'Tiende (10 %)', 'Barack Obama', 'Skattefradrag', 'Zakat', 'U-hjelp'],
-        datasets: [{ data: [v.faktisk, v.tiende, v.obama, v.skattefradrag, v.zakat, v.uhjelp].map((x) => x * 100), backgroundColor: ['#5b8def', '#6cc29a', '#e6b422', '#9b59b6', '#16a2b8', '#78909c'], borderRadius: 4 }] },
-      options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => c.raw.toFixed(2) + ' %' } } }, scales: { y: { ticks: { callback: (x) => x + ' %' } } } },
-    });
-    $$('[data-sifo]').forEach((el) => el.addEventListener('change', async () => { await lagre(S.aar, (dd) => { (dd.sifo ||= {})[el.dataset.sifo] = tolkTall(el.value); }); tegn(); }));
-    $$('[data-tips]').forEach((el) => el.addEventListener('change', async () => {
-      await lagre(S.aar, (dd) => { const g = new Set(dd.sparetips?.gjort || []); el.checked ? g.add(+el.dataset.tips) : g.delete(+el.dataset.tips); dd.sparetips = { ...dd.sparetips, gjort: [...g] }; });
-      tegn();
-    }));
-    $('#spareMal').addEventListener('change', async (e) => { await lagre(S.aar, (dd) => { dd.sparetips = { ...dd.sparetips, mal: tolkTall(e.target.value) }; }); tegn(); });
   },
 };
 

@@ -15,12 +15,10 @@ Enkel budsjett- og regnskapsapp for Heidi, laget for å erstatte Excel-budsjette
 | Regnskap | Regnskap: alle kategorier per måned, totalt og snitt, klikk for å se posteringene |
 | Oversikt | Formue og lån: personalia, bolig, bil, bank, gjeld, inntekt før skatt |
 | Lån | Formue og lån: lånekalkulator (2–3,5 × inntekt, egenkapital med/uten BSU, dokumentavgift) |
-| Regnskap2 / Statistikk / Stats2 | Analyse: hvor går pengene, topp 10, 50/30/20, 60 %-løsningen, veldedighet, sparing, 10 års sparing |
-| SIFO | Analyse: SIFO-sammenligning |
-| Sparetips | Analyse: sparetips med mål |
+| Regnskap2 / Stats2 | Analyse: utvikling over år, hvor går pengene, topp 10, 50/30/20, 60 %-løsningen, sparing |
 | Heidis årsutgifter og budsjett.xlsx | Budsjett: poster per år/mnd, lønnsberegning, balanse, faktisk forbruk per post |
 
-Små rettelser i forhold til Excel: refusjoner (INN på en utgiftskategori) trekkes fra, «Offentlig transport» telles ikke dobbelt i 50/30/20, «Lotto» telles ikke dobbelt i 60 %-modellen, sparetipset «Slutt med tipping» viste 0 når det ikke var krysset av, og billån tas med som gjeld.
+Små rettelser i forhold til Excel: refusjoner (INN på en utgiftskategori) trekkes fra, «Offentlig transport» telles ikke dobbelt i 50/30/20, «Lotto» telles ikke dobbelt i 60 %-modellen og billån tas med som gjeld.
 
 ## Oppsett
 
@@ -31,3 +29,5 @@ Små rettelser i forhold til Excel: refusjoner (INN på en utgiftskategori) trek
 5. Logg inn i appen, og gjenopprett importfilen under Innstillinger.
 
 Uten Firebase-konfigurasjon kjører appen i demo-modus (data kun i nettleseren).
+
+Arkene Sparetips, Statistikk, SIFO og Hjelp er bevisst utelatt (etter ønske).
