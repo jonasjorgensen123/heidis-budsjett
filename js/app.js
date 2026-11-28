@@ -126,10 +126,10 @@ const oversikt = {
     graf($('#gMnd'), {
       type: 'bar',
       data: { labels: MND3, datasets: [
-        { label: 'Inntekter', data: r.inntekt, backgroundColor: '#6cc29a', borderRadius: 4 },
-        { label: 'Utgifter', data: r.utgifter, backgroundColor: '#e7a07a', borderRadius: 4 },
-        { type: 'line', label: 'Overskudd', data: r.resultat, borderColor: '#2f6f62', backgroundColor: '#2f6f62', tension: .3, pointRadius: 3,
-          segment: { borderColor: (c) => (c.p1.parsed.y < 0 ? '#c8372d' : '#2f6f62') } },
+        { label: 'Inntekter', data: r.inntekt, backgroundColor: '#1fa84a', borderRadius: 4 },
+        { label: 'Utgifter', data: r.utgifter, backgroundColor: '#e8692e', borderRadius: 4 },
+        { type: 'line', label: 'Overskudd', data: r.resultat, borderColor: '#00681e', backgroundColor: '#00681e', tension: .3, pointRadius: 3,
+          segment: { borderColor: (c) => (c.p1.parsed.y < 0 ? '#b3001b' : '#00681e') } },
       ] },
       options: { scales: { y: { ticks: krTick } }, plugins: { tooltip: krTooltip } },
     });
@@ -393,9 +393,9 @@ const analyse = {
     graf($('#gAar'), {
       type: 'bar',
       data: { labels: aar, datasets: [
-        { label: 'Inntekter', data: ra.map((x) => x.totInntekt), backgroundColor: '#6cc29a', borderRadius: 4 },
-        { label: 'Utgifter', data: ra.map((x) => x.totUtgifter), backgroundColor: '#e7a07a', borderRadius: 4 },
-        { type: 'line', label: 'Overskudd', data: ra.map((x) => x.totResultat), borderColor: '#2f6f62', backgroundColor: '#2f6f62', tension: .3 },
+        { label: 'Inntekter', data: ra.map((x) => x.totInntekt), backgroundColor: '#1fa84a', borderRadius: 4 },
+        { label: 'Utgifter', data: ra.map((x) => x.totUtgifter), backgroundColor: '#e8692e', borderRadius: 4 },
+        { type: 'line', label: 'Overskudd', data: ra.map((x) => x.totResultat), borderColor: '#00681e', backgroundColor: '#00681e', tension: .3 },
       ] },
       options: { scales: { y: { ticks: krTick } }, plugins: { tooltip: krTooltip },
         onClick: (_, el) => { if (el[0]) { S.aar = aar[el[0].index]; location.hash = 'oversikt'; tegn(); } } },
@@ -409,7 +409,7 @@ const analyse = {
     const mg = (id, rader) => graf($('#' + id), {
       type: 'bar', data: { labels: rader.map((x) => x.navn), datasets: [
         { label: 'Faktisk', data: rader.map((x) => x.faktisk * 100), backgroundColor: '#5b8def', borderRadius: 4 },
-        { label: 'Ideelt', data: rader.map((x) => x.ideell * 100), backgroundColor: '#6cc29a', borderRadius: 4 }] },
+        { label: 'Ideelt', data: rader.map((x) => x.ideell * 100), backgroundColor: '#1fa84a', borderRadius: 4 }] },
       options: { scales: { y: { ticks: { callback: (v) => v + ' %' } } }, plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.raw.toFixed(1)} %` } } } },
     });
     mg('gM1', a.modell502030); mg('gM2', a.modell60);
@@ -469,7 +469,7 @@ const formue = {
   etter(d) {
     const f = B.formue(d.profil);
     graf($('#gFormue'), {
-      type: 'bar', data: { labels: ['Inntektsskapende', 'Utgiftsskapende', 'Gjeld'], datasets: [{ data: [f.inntektsskapende, f.utgiftsskapende, f.gjeld], backgroundColor: ['#6cc29a', '#5b8def', '#e57373'], borderRadius: 6 }] },
+      type: 'bar', data: { labels: ['Inntektsskapende', 'Utgiftsskapende', 'Gjeld'], datasets: [{ data: [f.inntektsskapende, f.utgiftsskapende, f.gjeld], backgroundColor: ['#1fa84a', '#5b8def', '#e57373'], borderRadius: 6 }] },
       options: { plugins: { legend: { display: false }, tooltip: krTooltip }, scales: { y: { ticks: krTick } } },
     });
     $$('[data-profil]').forEach((el) => el.addEventListener('change', async () => {
