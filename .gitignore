@@ -1,0 +1,5 @@
+backup/config.json
+node_modules/
+*.xls
+*.xlsx
+import*.json

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="nb">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Heidis budsjett</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#2f6f62">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="ikon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="ikon-180.png">
+  <link rel="stylesheet" href="css/app.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div id="laster" class="laster"><div class="spinner"></div></div>
+
+  <!-- Innlogging -->
+  <section id="login" class="login" hidden>
+    <form id="loginSkjema" class="login-kort">
+      <div class="logo">💰</div>
+      <h1>Heidis budsjett</h1>
+      <p class="demp" id="demoTekst" hidden>Demo-modus: data lagres bare i denne nettleseren.</p>
+      <label>E-post <input type="email" id="epost" autocomplete="username" required></label>
+      <label>Passord <input type="password" id="passord" autocomplete="current-password" required></label>
+      <button class="knapp hoved stor" type="submit">Logg inn</button>
+      <p class="feil" id="loginFeil" hidden></p>
+      <button class="lenke" type="button" id="glemt">Glemt passordet?</button>
+      <p class="demp liten">Du forblir innlogget på denne enheten til du trykker «Logg ut».</p>
+    </form>
+  </section>
+
+  <!-- Appen -->
+  <div id="app" class="app" hidden>
+    <aside class="meny">
+      <div class="merke">💰 <span>Heidis budsjett</span></div>
+      <nav id="nav"></nav>
+      <button class="knapp loggut" id="loggUt">Logg ut</button>
+    </aside>
+    <div class="innhold">
+      <header class="topp">
+        <div class="aarvelger">
+          <button class="ikonknapp" id="aarForrige" aria-label="Forrige år">‹</button>
+          <select id="aarValg" aria-label="Velg år"></select>
+          <button class="ikonknapp" id="aarNeste" aria-label="Neste år">›</button>
+        </div>
+        <h2 id="sidetittel"></h2>
+        <button class="knapp hoved" id="nyKnapp">＋ Ny postering</button>
+      </header>
+      <main id="side"></main>
+    </div>
+    <button class="fab" id="fab" aria-label="Ny postering">＋</button>
+  </div>
+
+  <!-- Ny / endre postering -->
+  <dialog id="dlgPost" class="dialog">
+    <form id="postSkjema" method="dialog">
+      <h3 id="postTittel">Ny postering</h3>
+      <div class="vippe" role="radiogroup">
+        <label><input type="radio" name="retning" value="ut" checked><span>Utgift</span></label>
+        <label><input type="radio" name="retning" value="inn"><span>Inntekt</span></label>
+      </div>
+      <label>Hva? <input id="pTekst" list="tekstListe" autocomplete="off" placeholder="F.eks. Kiwi, Lønn Apotek1" required></label>
+      <datalist id="tekstListe"></datalist>
+      <div class="rad2">
+        <label>Beløp (kr) <input id="pBelop" inputmode="decimal" placeholder="0" required></label>
+        <label>Dato <input id="pDato" type="date" required></label>
+      </div>
+      <label>Kategori <select id="pKat" required></select></label>
+      <p class="demp liten" id="pHint"></p>
+      <details class="mer"><summary>Mer</summary>
+        <label>Arkivreferanse / notat <input id="pNotat" placeholder="Valgfritt"></label>
+      </details>
+      <div class="knapper">
+        <button class="knapp fare" type="button" id="pSlett" hidden>Slett</button>
+        <span class="fyll"></span>
+        <button class="knapp" type="button" id="pAvbryt">Avbryt</button>
+        <button class="knapp" type="button" id="pLagreNy" title="Lagre og registrer en til">Lagre + ny</button>
+        <button class="knapp hoved" type="submit" id="pLagre">Lagre</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Liste over posteringer (fra Regnskap-celle) -->
+  <dialog id="dlgListe" class="dialog bred">
+    <h3 id="listeTittel"></h3>
+    <div id="listeInnhold"></div>
+    <div class="knapper"><span class="fyll"></span><button class="knapp" type="button" onclick="this.closest('dialog').close()">Lukk</button></div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>

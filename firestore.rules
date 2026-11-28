@@ -1,0 +1,12 @@
+rules_version = '2';
+// Sikkerhetsregler for Heidis budsjett.
+// Bare innlogget bruker får lese og skrive sine egne data.
+// Backup-kontoen (kun lesetilgang) brukes av den nattlige backupen på JS Claude.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /brukere/{uid}/{dokument=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && request.auth.uid == 'BACKUP_UID';
+    }
+  }
+}

@@ -1,0 +1,748 @@
+import * as L from './lagring.js';
+import * as B from './beregn.js';
+import { STANDARD_KATEGORIER, gruppeAv, erInntekt, erHovedgruppe, UTGIFTSGRUPPER, GRUPPEFARGER } from './kategorier.js';
+
+// ---------- Hjelpere ----------
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt0 = new Intl.NumberFormat('nb-NO', { maximumFractionDigits: 0 });
+const fmt2 = new Intl.NumberFormat('nb-NO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const kr = (v) => fmt0.format(Math.round(v || 0)) + ' kr';
+const kr2 = (v) => fmt2.format(v || 0) + ' kr';
+const n0 = (v) => (Math.round(v || 0) === 0 ? '–' : fmt0.format(Math.round(v)));
+const pst = (v) => (isFinite(v) ? (v * 100).toLocaleString('nb-NO', { maximumFractionDigits: 1 }) + ' %' : '–');
+const fortegn = (v) => (v < -0.5 ? 'minus' : v > 0.5 ? 'pluss' : '');
+const MND = ['januar', 'februar', 'mars', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'desember'];
+const MND3 = ['Jan', 'Feb', 'Mar', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Des'];
+const idag = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD lokal tid
+const tolkTall = (s) => { const v = parseFloat(String(s).replace(/\s/g, '').replace(/kr/i, '').replace(',', '.')); return isNaN(v) ? 0 : v; };
+const nyId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); }
+
+// ---------- Tilstand ----------
+const S = { aar: new Date().getFullYear(), side: 'oversikt', apneGrupper: new Set(), sok: '', filterKat: '', filterMnd: '' };
+const grafer = [];
+
+function kategorier() {
+  const o = L.hent().oppsett;
+  return o?.kategorier?.length ? o.kategorier : STANDARD_KATEGORIER;
+}
+const katNavn = (k) => kategorier().find((x) => x.kode === k)?.navn ?? (k == null ? 'Mangler kategori' : 'Kategori ' + k);
+const alleAar = () => {
+  const a = new Set(Object.keys(L.hent().aar).map(Number));
+  a.add(new Date().getFullYear());
+  return [...a].sort((x, y) => x - y);
+};
+/** Data for et år. Finnes ikke året ennå, lages en mal basert på nærmeste tidligere år. */
+function aarData(aar) {
+  const d = L.hent().aar[aar];
+  if (d) return { transaksjoner: [], profil: {}, lan: {}, sifo: {}, sparetips: { mal: 0, gjort: [] }, ...d };
+  const tidligere = alleAar().filter((a) => a < aar && L.hent().aar[a]).pop();
+  const f = tidligere ? L.hent().aar[tidligere] : {};
+  const kopi = (o) => JSON.parse(JSON.stringify(o ?? {}));
+  return { transaksjoner: [], profil: kopi(f.profil), lan: kopi(f.lan), sifo: kopi(f.sifo), sparetips: { mal: 0, gjort: [] }, budsjett: f.budsjett ? kopi(f.budsjett) : undefined };
+}
+async function lagre(aar, endre, stille = true) {
+  const d = aarData(aar);
+  endre(d);
+  S.stilleRender = stille;
+  try { await L.lagreAar(aar, d); }
+  catch (e) { console.error(e); alert('Kunne ikke lagre: ' + e.message); }
+}
+
+// ---------- Navigasjon ----------
+const SIDER = [
+  ['oversikt', '🏠', 'Oversikt'], ['posteringer', '🧾', 'Posteringer'], ['regnskap', '📅', 'Regnskap'],
+  ['budsjett', '🎯', 'Budsjett'], ['analyse', '📊', 'Analyse'], ['formue', '🏦', 'Formue og lån'], ['innstillinger', '⚙️', 'Innstillinger'],
+];
+function tegnNav() {
+  $('#nav').innerHTML = SIDER.map(([id, ik, navn]) => `<a href="#${id}" data-side="${id}" class="${S.side === id ? 'aktiv' : ''}"><span class="ik">${ik}</span><span>${navn}</span></a>`).join('');
+  const sel = $('#aarValg');
+  sel.innerHTML = alleAar().slice().reverse().map((a) => `<option value="${a}" ${a === S.aar ? 'selected' : ''}>${a}</option>`).join('');
+}
+function gaaTil() {
+  const h = location.hash.slice(1);
+  S.side = SIDER.some((s) => s[0] === h) ? h : 'oversikt';
+  tegn();
+}
+
+// ---------- Tegning ----------
+function tegn() {
+  S.stilleRender = false;
+  tegnNav();
+  grafer.splice(0).forEach((g) => g.destroy());
+  $('#sidetittel').textContent = SIDER.find((s) => s[0] === S.side)[2];
+  const d = aarData(S.aar);
+  const r = B.regnskap(d.transaksjoner);
+  const side = { oversikt, posteringer, regnskap, budsjett, analyse, formue, innstillinger }[S.side];
+  $('#side').innerHTML = side.html(d, r);
+  side.etter?.(d, r);
+}
+function graf(el, cfg) {
+  if (!window.Chart) return;
+  Chart.defaults.font.family = getComputedStyle(document.documentElement).fontFamily;
+  Chart.defaults.color = '#66746f';
+  grafer.push(new Chart(el, { ...cfg, options: { responsive: true, maintainAspectRatio: false, ...cfg.options } }));
+}
+const krTick = { callback: (v) => fmt0.format(v) };
+const krTooltip = { callbacks: { label: (c) => `${c.dataset.label || c.label}: ${kr(c.raw)}` } };
+
+// ---------- Oversikt ----------
+const oversikt = {
+  html(d, r) {
+    const naa = new Date();
+    const m = S.aar === naa.getFullYear() ? naa.getMonth() : 11;
+    const fjor = B.regnskap(aarData(S.aar - 1).transaksjoner);
+    const fjorUtgHittil = fjor.utgifter.slice(0, m + 1).reduce((a, b) => a + b, 0);
+    const utgHittil = r.utgifter.slice(0, m + 1).reduce((a, b) => a + b, 0);
+    const bud = d.budsjett ? B.budsjettSum(d.budsjett) : 0;
+    const budHittil = bud * (m + 1) / 12;
+    const siste = [...d.transaksjoner].sort((a, b) => b.d.localeCompare(a.d)).slice(0, 6);
+    const mangler = d.transaksjoner.filter((t) => t.kat == null).length;
+    return `
+      ${mangler ? `<div class="advarsel">${mangler} postering${mangler > 1 ? 'er' : ''} mangler kategori og telles ikke med. <a href="#posteringer" data-filter-mangler>Vis dem</a></div>` : ''}
+      ${!d.transaksjoner.length ? `<div class="info">Ingen posteringer i ${S.aar} ennå. Trykk «＋ Ny postering» for å begynne${alleAar().length > 1 ? ', eller bla til et tidligere år øverst' : ''}.</div>` : ''}
+      <div class="grid g4 mb">
+        ${nokkel('Inntekter ' + S.aar, kr(r.totInntekt), `${MND[m]}: ${kr(r.inntekt[m])}`)}
+        ${nokkel('Utgifter ' + S.aar, kr(r.totUtgifter), `${MND[m]}: ${kr(r.utgifter[m])}`)}
+        ${nokkel('Overskudd', `<span class="${fortegn(r.totResultat)}">${kr(r.totResultat)}</span>`, `${MND[m]}: <span class="${fortegn(r.resultat[m])}">${kr(r.resultat[m])}</span>`)}
+        ${bud ? nokkel('Budsjett hittil i år', kr(budHittil), `Brukt ${kr(utgHittil)} (${pst(budHittil ? utgHittil / budHittil : 0)})`)
+              : nokkel('Utgifter i fjor, samme periode', kr(fjorUtgHittil), fjorUtgHittil ? `Endring: ${pst((utgHittil - fjorUtgHittil) / fjorUtgHittil)}` : '')}
+      </div>
+      <div class="grid g2 mb">
+        <div class="kort"><h3>Måned for måned</h3><div class="graf"><canvas id="gMnd"></canvas></div>
+          <p class="demp liten">Røde tall betyr at du har brukt mer enn du har tjent den måneden.</p></div>
+        <div class="kort"><h3>Hvor går pengene?</h3><div class="graf"><canvas id="gHvor"></canvas></div></div>
+      </div>
+      <div class="kort">
+        <h3>Siste posteringer <span class="fyll"></span><a class="lenke liten" href="#posteringer">Se alle</a></h3>
+        ${siste.length ? siste.map(postRad).join('') : '<p class="demp">Ingen posteringer ennå.</p>'}
+      </div>`;
+  },
+  etter(d, r) {
+    graf($('#gMnd'), {
+      type: 'bar',
+      data: { labels: MND3, datasets: [
+        { label: 'Inntekter', data: r.inntekt, backgroundColor: '#6cc29a', borderRadius: 4 },
+        { label: 'Utgifter', data: r.utgifter, backgroundColor: '#e7a07a', borderRadius: 4 },
+        { type: 'line', label: 'Overskudd', data: r.resultat, borderColor: '#2f6f62', backgroundColor: '#2f6f62', tension: .3, pointRadius: 3,
+          segment: { borderColor: (c) => (c.p1.parsed.y < 0 ? '#c8372d' : '#2f6f62') } },
+      ] },
+      options: { scales: { y: { ticks: krTick } }, plugins: { tooltip: krTooltip } },
+    });
+    hvorGrafen($('#gHvor'), r);
+  },
+};
+function nokkel(etikett, verdi, under = '') {
+  return `<div class="kort nokkel"><div class="etikett">${etikett}</div><div class="verdi">${verdi}</div><div class="under">${under}</div></div>`;
+}
+function hvorGrafen(el, r) {
+  const g = UTGIFTSGRUPPER.map((k) => ({ k, v: r.G(k) })).filter((x) => x.v > 0);
+  graf(el, {
+    type: 'doughnut',
+    data: { labels: g.map((x) => katNavn(x.k)), datasets: [{ data: g.map((x) => x.v), backgroundColor: g.map((x) => GRUPPEFARGER[x.k]), borderWidth: 2 }] },
+    options: { cutout: '58%', plugins: { legend: { position: 'right' }, tooltip: { callbacks: { label: (c) => `${c.label}: ${kr(c.raw)} (${pst(c.raw / r.totUtgifter)})` } } } },
+  });
+}
+function postRad(t) {
+  const inn = erInntekt(t.kat) || (!t.ut && t.inn);
+  const b = B.belopFor(t);
+  const d = new Date(t.d + 'T12:00');
+  return `<div class="post" data-post="${esc(t.id)}" data-aar="${t.d.slice(0, 4)}">
+    <div class="dato">${d.getDate()}. ${MND3[d.getMonth()].toLowerCase()}</div>
+    <div style="min-width:0"><div class="tekst">${esc(t.tekst) || '<span class="demp">(uten tekst)</span>'}</div>
+      <div class="kat"><span class="prikk" style="background:${GRUPPEFARGER[gruppeAv(t.kat ?? 100)]}"></span>${esc(katNavn(t.kat))}
+      ${t.kat == null ? '<span class="merkelapp">mangler kategori</span>' : ''}${t.notat ? `<span class="demp" title="${esc(t.notat)}">📝</span>` : ''}</div></div>
+    <div class="tall ${inn ? 'pluss' : ''}">${inn ? '+' : '−'} ${kr2(Math.abs(t.kat == null ? (t.ut || t.inn || 0) : b))}</div>
+  </div>`;
+}
+
+// ---------- Posteringer ----------
+const posteringer = {
+  html(d) {
+    const kat = kategorier();
+    const sok = S.sok.toLowerCase();
+    let liste = d.transaksjoner.filter((t) =>
+      (!sok || (t.tekst || '').toLowerCase().includes(sok) || katNavn(t.kat).toLowerCase().includes(sok) || String(t.ut || t.inn).includes(sok)) &&
+      (!S.filterKat || (S.filterKat === 'mangler' ? t.kat == null : (S.filterKat.startsWith('g') ? gruppeAv(t.kat) === +S.filterKat.slice(1) && t.kat != null : t.kat === +S.filterKat))) &&
+      (!S.filterMnd || +t.d.slice(5, 7) === +S.filterMnd));
+    liste.sort((a, b) => b.d.localeCompare(a.d));
+    const perMnd = {};
+    for (const t of liste) (perMnd[t.d.slice(5, 7)] ||= []).push(t);
+    const sumUt = liste.reduce((s, t) => s + (erInntekt(t.kat) ? 0 : B.belopFor(t)), 0);
+    const sumInn = liste.reduce((s, t) => s + (erInntekt(t.kat) ? B.belopFor(t) : 0), 0);
+    return `<div class="kort">
+      <div class="verktoy">
+        <label>Søk <input id="sok" type="search" placeholder="Butikk, kategori eller beløp" value="${esc(S.sok)}"></label>
+        <label>Kategori <select id="filterKat"><option value="">Alle</option><option value="mangler" ${S.filterKat === 'mangler' ? 'selected' : ''}>Mangler kategori</option>${katValg(kat, S.filterKat, true)}</select></label>
+        <label>Måned <select id="filterMnd"><option value="">Hele året</option>${MND.map((m, i) => `<option value="${i + 1}" ${+S.filterMnd === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+      </div>
+      <p class="demp liten">${liste.length} posteringer · inntekter <b class="pluss">${kr(sumInn)}</b> · utgifter <b>${kr(sumUt)}</b></p>
+      ${Object.keys(perMnd).sort().reverse().map((m) => {
+        const ut = perMnd[m].reduce((s, t) => s + (erInntekt(t.kat) ? 0 : B.belopFor(t)), 0);
+        return `<div class="mnd-tittel"><h4>${MND[+m - 1]}</h4><span class="demp liten">Utgifter ${kr(ut)}</span></div>${perMnd[m].map(postRad).join('')}`;
+      }).join('') || '<p class="demp">Ingen posteringer passer søket.</p>'}
+    </div>`;
+  },
+  etter() {
+    const sok = $('#sok');
+    sok.addEventListener('input', () => { S.sok = sok.value; const pos = sok.selectionStart; tegn(); const n = $('#sok'); n.focus(); n.setSelectionRange(pos, pos); });
+    $('#filterKat').onchange = (e) => { S.filterKat = e.target.value; tegn(); };
+    $('#filterMnd').onchange = (e) => { S.filterMnd = e.target.value; tegn(); };
+  },
+};
+function katValg(kat, valgt, medGrupper = false) {
+  const grupper = [10, ...UTGIFTSGRUPPER];
+  return grupper.map((g) => {
+    const under = kat.filter((k) => gruppeAv(k.kode) === g);
+    const hoved = under.find((k) => k.kode === g);
+    return `<optgroup label="${esc(hoved?.navn || g)}">
+      ${medGrupper ? `<option value="g${g}" ${valgt === 'g' + g ? 'selected' : ''}>Hele «${esc(hoved?.navn)}»</option>` : ''}
+      ${under.map((k) => `<option value="${k.kode}" ${String(valgt) === String(k.kode) ? 'selected' : ''}>${esc(k.navn)}${k.kode === g ? ' (generelt)' : ''}</option>`).join('')}
+    </optgroup>`;
+  }).join('');
+}
+
+// ---------- Regnskap ----------
+const regnskap = {
+  html(d, r) {
+    const kat = kategorier();
+    const n = r.mndMedData || 12;
+    const celle = (v, k, m, kls = '') => `<td class="tall ${kls} ${fortegn(v) === 'minus' && kls.includes('res') ? 'minus' : ''} ${k != null ? 'klikk' : ''}" ${k != null ? `data-k="${k}" data-m="${m}"` : ''}>${n0(v)}</td>`;
+    const rad = (navn, arr, k, kls = '', trKls = '') => `<tr class="${trKls}" ${trKls.includes('gruppe') ? `data-gruppe="${k}"` : ''}>
+      <td>${trKls.includes('gruppe') ? `<span class="pil">▸</span> ` : ''}${esc(navn)}</td>
+      ${arr.map((v, m) => celle(v, k, m, kls)).join('')}
+      ${celle(arr.reduce((a, b) => a + b, 0), k, -1, kls + ' sumkol')}<td class="tall demp">${n0(arr.reduce((a, b) => a + b, 0) / n)}</td></tr>`;
+    const gruppeRader = (g) => {
+      const apen = S.apneGrupper.has(g);
+      const under = kat.filter((k) => gruppeAv(k.kode) === g);
+      return rad(katNavn(g), r.gruppe[g], 'g' + g, '', 'gruppe' + (apen ? ' apen' : '')) +
+        (apen ? under.map((k) => rad(k.kode === g ? katNavn(g) + ' (generelt)' : k.navn, r.kat[k.kode] || new Array(12).fill(0), k.kode, '', 'under')).join('') : '');
+    };
+    return `<div class="info">Klikk på en hovedpost for å se underpostene, og på et tall for å se posteringene bak det. «Snitt» er per måned med registrert inntekt (${r.mndMedData} mnd).</div>
+    <div class="kort"><div class="tabell-wrap"><table class="regnskap">
+      <thead><tr><th></th>${MND3.map((m) => `<th class="tall">${m}</th>`).join('')}<th class="tall">Totalt</th><th class="tall">Snitt</th></tr></thead>
+      <tbody>
+        ${rad('Inntekter', r.inntekt, null, '', 'topplinje')}
+        ${rad('Utgifter (inkl. sparing)', r.utgifter, null, '', 'topplinje')}
+        ${rad('Overskudd / underskudd', r.resultat, null, 'res', 'topplinje sum')}
+        <tr><td colspan="15" style="border:0;height:.6rem"></td></tr>
+        ${gruppeRader(10)}
+        <tr><td colspan="15" style="border:0;height:.6rem"></td></tr>
+        ${UTGIFTSGRUPPER.map(gruppeRader).join('')}
+        ${r.ukategorisert.some((v) => v) ? rad('Mangler kategori (telles ikke med)', r.ukategorisert, null, '', 'under') : ''}
+      </tbody></table></div></div>`;
+  },
+  etter(d) {
+    $$('tr.gruppe').forEach((tr) => tr.querySelector('td').addEventListener('click', () => {
+      const g = +tr.dataset.gruppe.slice(1);
+      S.apneGrupper.has(g) ? S.apneGrupper.delete(g) : S.apneGrupper.add(g); tegn();
+    }));
+    $$('td.klikk').forEach((td) => td.addEventListener('click', () => {
+      const k = td.dataset.k, m = +td.dataset.m;
+      const passer = (t) => (k.startsWith('g') ? t.kat != null && gruppeAv(t.kat) === +k.slice(1) : t.kat === +k) && (m < 0 || +t.d.slice(5, 7) === m + 1);
+      const liste = d.transaksjoner.filter(passer).sort((a, b) => a.d.localeCompare(b.d));
+      visListe(`${katNavn(k.startsWith('g') ? +k.slice(1) : +k)} · ${m < 0 ? 'hele ' + S.aar : MND[m] + ' ' + S.aar}`, liste);
+    }));
+  },
+};
+function visListe(tittel, liste) {
+  $('#listeTittel').textContent = tittel;
+  const sum = liste.reduce((s, t) => s + B.belopFor(t), 0);
+  $('#listeInnhold').innerHTML = (liste.map(postRad).join('') || '<p class="demp">Ingen posteringer.</p>') +
+    `<p class="tall"><b>Sum: ${kr2(sum)}</b></p>`;
+  $('#dlgListe').showModal();
+}
+
+// ---------- Budsjett ----------
+const budsjett = {
+  html(d, r) {
+    const b = d.budsjett;
+    if (!b) {
+      const forrige = alleAar().filter((a) => a < S.aar && L.hent().aar[a]?.budsjett).pop();
+      return `<div class="kort"><h3>Ingen budsjett for ${S.aar} ennå</h3>
+        <p>Her setter du opp hva du regner med å bruke i året, og ser hvordan det går underveis.</p>
+        ${forrige ? `<button class="knapp hoved" data-handling="kopierBudsjett" data-fra="${forrige}">Kopier budsjettet fra ${forrige}</button> ` : ''}
+        <button class="knapp" data-handling="nyttBudsjett">Start med tomt budsjett</button></div>`;
+    }
+    const naa = new Date();
+    const mndGatt = S.aar < naa.getFullYear() ? 12 : S.aar > naa.getFullYear() ? 0 : naa.getMonth() + 1;
+    const l = B.lonn(b.lonn);
+    const sum = B.budsjettSum(b);
+    const kat = kategorier();
+    // Faktisk per budsjettpost: kategorier som deles mellom flere poster fordeles etter budsjettbeløp
+    const delt = {};
+    for (const p of b.poster) if (p.kat != null) delt[p.kat] = (delt[p.kat] || 0) + (+p.belop || 0);
+    const antall = {};
+    for (const p of b.poster) if (p.kat != null) antall[p.kat] = (antall[p.kat] || 0) + 1;
+    const faktisk = (p) => (p.kat == null ? null : r.K(p.kat) * (delt[p.kat] ? (+p.belop || 0) / delt[p.kat] : 1 / antall[p.kat]));
+    return `
+      <div class="grid g3 mb">
+        ${nokkel('Budsjetterte utgifter', kr(sum), `${kr(sum / 12)} i måneden`)}
+        ${nokkel('Utbetalt lønn', kr(l.utbetaltAar), `${kr(l.utbetaltMnd)} i måneden`)}
+        ${nokkel('Balanse (lønn − budsjett)', `<span class="${fortegn(l.utbetaltAar - sum)}">${kr(l.utbetaltAar - sum)}</span>`, `${kr((l.utbetaltAar - sum) / 12)} i måneden`)}
+      </div>
+      <div class="kort">
+        <h3>Budsjettposter <span class="fyll"></span><button class="knapp liten" data-handling="nyPost">＋ Legg til post</button></h3>
+        <p class="demp liten">Koble en post til en kategori for å se hva du faktisk har brukt. ${mndGatt ? `Forventet hittil i år er ${mndGatt} av 12 måneder.` : ''}</p>
+        <div class="tabell-wrap"><table>
+          <thead><tr><th>Post</th><th>Kategori</th><th class="tall">Per år</th><th class="tall">Per mnd</th><th class="tall">Brukt ${S.aar}</th><th style="min-width:110px"></th><th></th></tr></thead>
+          <tbody>${b.poster.map((p, i) => {
+            const f = faktisk(p);
+            const forventet = (+p.belop || 0) * mndGatt / 12;
+            const andel = p.belop ? (f || 0) / p.belop : 0;
+            return `<tr data-i="${i}">
+              <td><input data-felt="navn" value="${esc(p.navn)}" style="min-width:150px"></td>
+              <td><select data-felt="kat" style="min-width:170px"><option value="">(ingen)</option>${katValg(kat.filter((k) => !erInntekt(k.kode)), p.kat ?? '')}</select></td>
+              <td><input class="tall" data-felt="belop" inputmode="decimal" value="${fmt2.format(+p.belop || 0)}" style="width:120px"></td>
+              <td class="tall">${n0((+p.belop || 0) / 12)}</td>
+              <td class="tall ${f != null && f > forventet * 1.05 && f > 0 ? 'minus' : ''}">${f == null ? '<span class="demp">–</span>' : n0(f)}</td>
+              <td>${f == null ? '' : `<div class="linje ${andel > 1 ? 'over' : ''}" title="${pst(andel)} av årsbudsjettet"><span style="width:${Math.min(100, andel * 100)}%"></span></div>`}</td>
+              <td><button class="ikonknapp" data-handling="slettPost" data-i="${i}" title="Fjern post">🗑</button></td></tr>`;
+          }).join('')}
+          <tr class="sum"><td>Sum</td><td></td><td class="tall">${n0(sum)}</td><td class="tall">${n0(sum / 12)}</td>
+            <td class="tall">${n0(b.poster.reduce((s, p) => s + (faktisk(p) || 0), 0))}</td><td></td><td></td></tr>
+          </tbody></table></div>
+        <label style="margin-top:1rem">Notat <textarea data-bfelt="notat" rows="2">${esc(b.notat || '')}</textarea></label>
+      </div>
+      <div class="grid g2">
+        <div class="kort"><h3>Lønnsberegning</h3>
+          <div class="felt">
+            ${bfelt('Arbeidsgiver', 'lonn.navn', b.lonn?.navn, 'text')}
+            ${bfelt('Total årslønn (100 %)', 'lonn.totalLonn', b.lonn?.totalLonn)}
+            ${bfelt('Stillingsbrøk (1 = 100 %)', 'lonn.stillingsbrok', b.lonn?.stillingsbrok)}
+            ${bfelt('Skattetrekk per mnd (tabell ' + esc(b.lonn?.tabell || '') + ')', 'lonn.trekkTabell', b.lonn?.trekkTabell)}
+            ${bfelt('Skattetabell', 'lonn.tabell', b.lonn?.tabell, 'text')}
+            ${bfelt('Trekk fagforening og pensjon per mnd', 'lonn.trekkPensjon', b.lonn?.trekkPensjon)}
+          </div>
+          <div class="resultatliste">
+            <span>Lønn etter stillingsbrøk</span><span class="tall">${kr(l.prosentLonn)}</span>
+            <span>Månedslønn brutto</span><span class="tall">${kr(l.mnd)}</span>
+            <span>Nettolønn (etter skatt)</span><span class="tall">${kr(l.netto)}</span>
+            <span><b>Utbetalt per måned</b></span><span class="tall stor">${kr(l.utbetaltMnd)}</span>
+            <span><b>Utbetalt per år etter skatt</b></span><span class="tall stor">${kr(l.utbetaltAar)}</span>
+          </div>
+          ${b.lonn?.notat ? `<p class="demp liten">Notat: ${esc(b.lonn.notat)}</p>` : ''}
+        </div>
+        <div class="kort"><h3>Balanse</h3>
+          <div class="tabell-wrap"><table><thead><tr><th></th><th class="tall">Beregnet</th><th class="tall">Anslag</th><th class="tall">Faktisk ${S.aar}</th></tr></thead>
+          <tbody>
+            <tr><td>Inntekter</td><td class="tall">${n0(l.utbetaltAar)}</td><td class="tall"><input class="tall" data-bfelt="anslagInntekt" inputmode="decimal" value="${fmt0.format(+b.anslagInntekt || 0)}" style="width:110px;margin:0;margin-left:auto"></td><td class="tall">${n0(r.totInntekt)}</td></tr>
+            <tr><td>Utgifter</td><td class="tall">${n0(sum)}</td><td class="tall"><input class="tall" data-bfelt="anslagUtgifter" inputmode="decimal" value="${fmt0.format(+b.anslagUtgifter || 0)}" style="width:110px;margin:0;margin-left:auto"></td><td class="tall">${n0(r.totUtgifter)}</td></tr>
+            <tr class="sum"><td>Balanse</td><td class="tall ${fortegn(l.utbetaltAar - sum)}">${n0(l.utbetaltAar - sum)}</td>
+              <td class="tall ${fortegn((+b.anslagInntekt || 0) - (+b.anslagUtgifter || 0))}">${n0((+b.anslagInntekt || 0) - (+b.anslagUtgifter || 0))}</td>
+              <td class="tall ${fortegn(r.totResultat)}">${n0(r.totResultat)}</td></tr>
+          </tbody></table></div>
+          <p class="demp liten">«Faktisk» er alt som er registrert under Posteringer i ${S.aar}, inkludert sparing.</p>
+        </div>
+      </div>`;
+  },
+  etter() {
+    const lagreB = (endre) => lagre(S.aar, (d) => endre(d.budsjett));
+    $$('[data-i] [data-felt]').forEach((el) => el.addEventListener('change', async () => {
+      const i = +el.closest('[data-i]').dataset.i, f = el.dataset.felt;
+      await lagreB((b) => { b.poster[i][f] = f === 'belop' ? tolkTall(el.value) : f === 'kat' ? (el.value === '' ? null : +el.value) : el.value; });
+      tegn();
+    }));
+    $$('[data-bfelt]').forEach((el) => el.addEventListener('change', async () => {
+      const sti = el.dataset.bfelt.split('.');
+      await lagreB((b) => {
+        let o = b; for (const s of sti.slice(0, -1)) o = o[s] ||= {};
+        o[sti.at(-1)] = el.type === 'text' || el.tagName === 'TEXTAREA' ? el.value : tolkTall(el.value);
+      });
+      tegn();
+    }));
+  },
+};
+function bfelt(navn, sti, verdi, type = 'tall') {
+  return `<label>${navn}<input data-bfelt="${sti}" ${type === 'text' ? 'type="text"' : 'class="tall" inputmode="decimal"'} value="${esc(type === 'text' ? verdi ?? '' : verdi == null ? '' : String(verdi).replace('.', ','))}"></label>`;
+}
+
+// ---------- Analyse ----------
+const analyse = {
+  html(d, r) {
+    const a = B.analyse(r);
+    const t10 = B.topp10(r, kategorier());
+    const s = B.sifo(r, d.sifo);
+    const tips = B.sparetips(r, d.profil, d.sparetips?.gjort || []);
+    const kiosk = tips[4].rader.find((x) => x.id === 56);
+    if (kiosk && !kiosk.gjort) { kiosk.belop = B.kioskSum(d.transaksjoner, r); tips[4].sum += kiosk.belop; }
+    const tipsSum = tips.reduce((x, g) => x + g.sum, 0);
+    const mal = +d.sparetips?.mal || 0;
+    const modell = (tittel, rader, id) => `<div class="kort"><h3>${tittel}</h3><div class="graf lav"><canvas id="${id}"></canvas></div>
+      <table><thead><tr><th></th><th class="tall">Beløp</th><th class="tall">Faktisk</th><th class="tall">Ideelt</th></tr></thead><tbody>
+      ${rader.map((x) => `<tr><td>${x.navn}</td><td class="tall">${n0(x.belop)}</td><td class="tall">${pst(x.faktisk)}</td><td class="tall">${pst(x.ideell)}</td></tr>`).join('')}</tbody></table></div>`;
+    return `
+      ${!r.mndMedData ? '<div class="advarsel">Det er ingen inntekter registrert i dette året ennå, så mange av tallene under blir 0.</div>' : ''}
+      <div class="kort"><h3>Utvikling over alle år</h3><div class="graf"><canvas id="gAar"></canvas></div></div>
+      <div class="grid g2 mb">
+        <div class="kort"><h3>Hvor går pengene?</h3><div class="graf lav"><canvas id="gHvor2"></canvas></div>
+          <table><tbody>${a.hovedposter.map(([n, v]) => `<tr><td>${n}</td><td class="tall">${n0(v)}</td><td class="tall demp">${pst(r.totInntekt ? v / r.totInntekt : 0)}</td></tr>`).join('')}</tbody></table></div>
+        <div class="kort"><h3>De 10 største utgiftene</h3><div class="graf"><canvas id="gTopp"></canvas></div>
+          <p class="demp liten">Sparing er ikke tatt med.</p></div>
+      </div>
+      <h3>Budsjettmodeller</h3>
+      <p class="demp">To kjente tommelfingerregler for hvordan inntekten bør fordeles, sammenlignet med hvordan du faktisk bruker pengene.</p>
+      <div class="grid g2 mb">${modell('50/30/20 (Warren og Tyagi)', a.modell502030, 'gM1')}${modell('60 %-løsningen (Richard Jenkins)', a.modell60, 'gM2')}</div>
+      <div class="grid g2 mb">
+        <div class="kort"><h3>Sparing</h3>
+          <table><tbody>${a.sparing.map(([n, v]) => `<tr><td>${n}</td><td class="tall">${n0(v)}</td></tr>`).join('')}
+            <tr class="sum"><td>Sum sparing</td><td class="tall">${n0(a.oktLikviditet + a.sparingJustert)}</td></tr></tbody></table>
+          <p>Sparer du like mye hver måned i 10 år (snitt ${kr((a.oktLikviditet + a.sparingJustert) / (r.mndMedData || 1))}/mnd) til 3,35 % rente, har du <b>${kr(a.framtid10aar)}</b>.</p>
+          <p class="demp liten">«Økt likviditet» er overskuddet som ble stående på konto. Avdrag på billån er ikke ekte sparing med mindre lånet betales ned raskere enn bilen synker i verdi.</p>
+        </div>
+        <div class="kort"><h3>Gaver og veldedighet</h3>
+          <div class="graf lav"><canvas id="gVeld"></canvas></div>
+          <p class="demp liten">Andel av inntekten gitt bort (julegaver ikke medregnet), sammenlignet med kjente mål.</p>
+        </div>
+      </div>
+      <div class="kort"><h3>SIFO standardbudsjett</h3>
+        <p class="demp liten">Fyll inn SIFO-beløpene per måned for din husstand (finnes på <a href="https://www.oslomet.no/om/sifo/referansebudsjettet" target="_blank" rel="noopener">oslomet.no/sifo</a>). Snittet er per måned med registrert inntekt.</p>
+        <div class="tabell-wrap"><table><thead><tr><th></th><th class="tall">SIFO per mnd</th><th class="tall">Ditt snitt per mnd</th><th class="tall">Differanse</th></tr></thead><tbody>
+        ${s.rader.map((x) => `<tr><td>${x.navn}</td><td class="tall"><input class="tall" data-sifo="${x.id}" inputmode="decimal" value="${fmt0.format(x.sifo)}" style="width:110px;margin:0 0 0 auto"></td>
+          <td class="tall">${n0(x.snitt)}</td><td class="tall ${fortegn(x.diff)}">${n0(x.diff)}</td></tr>`).join('')}
+        <tr class="sum"><td>Totalt</td><td class="tall">${n0(s.totSifo)}</td><td class="tall">${n0(s.totSnitt)}</td><td class="tall ${fortegn(s.totDiff)}">${n0(s.totDiff)}</td></tr></tbody></table></div>
+      </div>
+      <div class="kort"><h3>Sparetips</h3>
+        <p class="demp liten">Anslått besparelse per år, regnet ut fra dine egne tall. Kryss av for det du allerede gjør.</p>
+        <div class="grid g3 mb">
+          <label>Hvor mye vil du spare i året? <input class="tall" id="spareMal" inputmode="decimal" value="${fmt0.format(mal)}"></label>
+          ${nokkel('Valgte sparetips', kr(tipsSum))}
+          ${nokkel('Igjen til målet', mal === 0 ? 'Legg inn mål' : mal - tipsSum <= 0 ? 'Målet er nådd 🎉' : kr(mal - tipsSum))}
+        </div>
+        ${tips.map((g) => `<h4>${g.navn} <span class="demp liten">· ${kr(g.sum)}</span></h4><table class="mb"><tbody>
+          ${g.rader.map((x) => `<tr><td><label style="margin:0;color:inherit;display:flex;align-items:center"><input type="checkbox" data-tips="${x.id}" ${x.gjort ? 'checked' : ''}>${esc(x.tekst)}</label></td>
+            <td class="tall ${x.gjort ? 'demp' : ''}">${x.gjort ? 'gjør allerede' : kr(x.belop)}</td></tr>`).join('')}</tbody></table>`).join('')}
+      </div>`;
+  },
+  etter(d, r) {
+    const a = B.analyse(r);
+    const aar = alleAar().filter((x) => L.hent().aar[x]);
+    const ra = aar.map((x) => B.regnskap(L.hent().aar[x].transaksjoner));
+    graf($('#gAar'), {
+      type: 'bar',
+      data: { labels: aar, datasets: [
+        { label: 'Inntekter', data: ra.map((x) => x.totInntekt), backgroundColor: '#6cc29a', borderRadius: 4 },
+        { label: 'Utgifter', data: ra.map((x) => x.totUtgifter), backgroundColor: '#e7a07a', borderRadius: 4 },
+        { type: 'line', label: 'Overskudd', data: ra.map((x) => x.totResultat), borderColor: '#2f6f62', backgroundColor: '#2f6f62', tension: .3 },
+      ] },
+      options: { scales: { y: { ticks: krTick } }, plugins: { tooltip: krTooltip },
+        onClick: (_, el) => { if (el[0]) { S.aar = aar[el[0].index]; location.hash = 'oversikt'; tegn(); } } },
+    });
+    hvorGrafen($('#gHvor2'), r);
+    const t10 = B.topp10(r, kategorier());
+    graf($('#gTopp'), {
+      type: 'bar', data: { labels: t10.map((x) => x.navn), datasets: [{ label: 'Utgift', data: t10.map((x) => x.belop), backgroundColor: t10.map((x) => GRUPPEFARGER[gruppeAv(x.kode)]), borderRadius: 4 }] },
+      options: { indexAxis: 'y', plugins: { legend: { display: false }, tooltip: krTooltip }, scales: { x: { ticks: krTick } } },
+    });
+    const mg = (id, rader) => graf($('#' + id), {
+      type: 'bar', data: { labels: rader.map((x) => x.navn), datasets: [
+        { label: 'Faktisk', data: rader.map((x) => x.faktisk * 100), backgroundColor: '#5b8def', borderRadius: 4 },
+        { label: 'Ideelt', data: rader.map((x) => x.ideell * 100), backgroundColor: '#6cc29a', borderRadius: 4 }] },
+      options: { scales: { y: { ticks: { callback: (v) => v + ' %' } } }, plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.raw.toFixed(1)} %` } } } },
+    });
+    mg('gM1', a.modell502030); mg('gM2', a.modell60);
+    const v = a.veldedighet;
+    graf($('#gVeld'), {
+      type: 'bar', data: { labels: ['Du', 'Tiende (10 %)', 'Barack Obama', 'Skattefradrag', 'Zakat', 'U-hjelp'],
+        datasets: [{ data: [v.faktisk, v.tiende, v.obama, v.skattefradrag, v.zakat, v.uhjelp].map((x) => x * 100), backgroundColor: ['#5b8def', '#6cc29a', '#e6b422', '#9b59b6', '#16a2b8', '#78909c'], borderRadius: 4 }] },
+      options: { plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => c.raw.toFixed(2) + ' %' } } }, scales: { y: { ticks: { callback: (x) => x + ' %' } } } },
+    });
+    $$('[data-sifo]').forEach((el) => el.addEventListener('change', async () => { await lagre(S.aar, (dd) => { (dd.sifo ||= {})[el.dataset.sifo] = tolkTall(el.value); }); tegn(); }));
+    $$('[data-tips]').forEach((el) => el.addEventListener('change', async () => {
+      await lagre(S.aar, (dd) => { const g = new Set(dd.sparetips?.gjort || []); el.checked ? g.add(+el.dataset.tips) : g.delete(+el.dataset.tips); dd.sparetips = { ...dd.sparetips, gjort: [...g] }; });
+      tegn();
+    }));
+    $('#spareMal').addEventListener('change', async (e) => { await lagre(S.aar, (dd) => { dd.sparetips = { ...dd.sparetips, mal: tolkTall(e.target.value) }; }); tegn(); });
+  },
+};
+
+// ---------- Formue og lån ----------
+const PROFILFELT = [
+  ['Deg', [['navn', 'Navn', 't'], ['alder', 'Alder'], ['arbeidsgiver', 'Arbeidsgiver', 't'], ['stilling', 'Stilling', 't'], ['stillingsprosent', 'Stillingsprosent (1 = 100 %)'], ['arslonn', 'Årslønn (100 %)'], ['lanekassen', 'Stipend/lån Lånekassen']]],
+  ['Bolig', [['boligAdresse', 'Adresse', 't'], ['boligType', 'Boligtype', 't'], ['boligKjopt', 'Kjøpt', 't'], ['boligKjopesum', 'Kjøpesum'], ['boligVerdi', 'Salgsverdi (nøkternt)'], ['boliglan', 'Restgjeld boliglån']]],
+  ['Bil', [['bil1Type', 'Biltype', 't'], ['bil1Arsmodell', 'Årsmodell'], ['bil1Kjopesum', 'Kjøpesum'], ['bil1Verdi', 'Antatt salgsverdi'], ['bil1Lan', 'Restgjeld billån'],
+           ['bil2Type', 'Bil 2: type', 't'], ['bil2Verdi', 'Bil 2: salgsverdi'], ['bil2Lan', 'Bil 2: restgjeld']]],
+  ['Penger og eiendeler', [['bankkonti', 'Saldo alle bankkontoer'], ['bsu', 'Innskutt BSU'], ['fond', 'Fondssparing'], ['aksjerMarked', 'Børsnoterte aksjer'], ['aksjerAndre', 'Andre aksjer'], ['hytteBat', 'Hytte, båt etc.'], ['andreAktiva', 'Andre eiendeler']]],
+  ['Gjeld', [['kredittkortgjeld', 'Forfalt kredittkortgjeld'], ['studielan', 'Restgjeld studielån'], ['gjeldPrivate', 'Gjeld til private']]],
+  ['Husstand', [['barnehage', 'Antall barn i barnehage'], ['sfo', 'Antall barn i SFO']]],
+  ['Person 2 (valgfritt)', [['p2navn', 'Navn', 't'], ['p2alder', 'Alder'], ['p2arbeidsgiver', 'Arbeidsgiver', 't'], ['p2stilling', 'Stilling', 't'], ['p2stillingsprosent', 'Stillingsprosent'], ['p2arslonn', 'Årslønn'], ['p2lanekassen', 'Lånekassen'],
+    ['p2bsu', 'BSU'], ['p2kredittkortgjeld', 'Kredittkortgjeld'], ['p2studielan', 'Studielån'], ['p2gjeldPrivate', 'Gjeld til private']]],
+];
+const formue = {
+  html(d) {
+    const p = d.profil || {};
+    const f = B.formue(p);
+    const l = B.lan(p, d.lan);
+    const felt = ([k, navn, t]) => `<label>${navn}<input data-profil="${k}" data-type="${t || 'n'}" ${t ? '' : 'class="tall" inputmode="decimal"'} value="${esc(t ? p[k] ?? '' : p[k] == null ? '' : fmt2.format(+p[k]).replace(/,00$/, ''))}"></label>`;
+    return `<div class="info">Tallene her er et øyeblikksbilde for ${S.aar}. Oppdater dem gjerne en gang i året. Et nytt år starter med fjorårets tall.</div>
+      <div class="grid g4 mb">
+        ${nokkel('Eiendeler', kr(f.aktiva))}${nokkel('Gjeld', kr(f.gjeld))}
+        ${nokkel('Nettoformue', `<span class="${fortegn(f.netto)}">${kr(f.netto)}</span>`)}${nokkel('Egenkapitalandel', pst(f.egenkapitalandel))}
+      </div>
+      <div class="grid g2 mb">
+        <div class="kort"><h3>Eiendeler og gjeld</h3><div class="graf lav"><canvas id="gFormue"></canvas></div>
+          <p class="demp liten"><b>Inntektsskapende</b> formue (bank, BSU, fond, aksjer) gir avkastning. <b>Utgiftsskapende</b> formue (bolig, bil, hytte, båt) koster penger å ha.</p></div>
+        <div class="kort"><h3>Hvor mye kan du låne?</h3>
+          <p>Med inntekt før skatt på <b>${kr(l.inntekt)}</b> kan banken trolig tilby lån mellom <b>${kr(l.min)}</b> og <b>${kr(l.maks)}</b> (2 til 3,5 ganger inntekten).</p>
+          <div class="felt">
+            <label>Hva koster boligen du ønsker deg? <input class="tall" data-lan="boligpris" inputmode="decimal" value="${fmt0.format(+d.lan?.boligpris || 0)}"></label>
+            <label>Meglerhonorar ved salg av nåværende bolig <input class="tall" data-lan="meglerhonorar" inputmode="decimal" value="${fmt0.format(+d.lan?.meglerhonorar || 0)}"></label>
+            <label style="display:flex;align-items:center;color:inherit"><input type="checkbox" data-lan="tinglyses" ${d.lan?.tinglyses ? 'checked' : ''}>Må tinglyses (dokumentavgift 2,5 %)</label>
+          </div>
+          <div class="resultatliste">
+            <span>Boligpris i forhold til årsinntekt</span><span class="tall">${l.faktor.toLocaleString('nb-NO', { maximumFractionDigits: 2 })} ganger</span>
+            <span>Dokumentavgift</span><span class="tall">${kr(l.dokumentavgift)}</span>
+            <span>Egenkapital uten BSU</span><span class="tall">${pst(l.ekEks)}</span>
+            <span>Egenkapital med BSU</span><span class="tall stor">${pst(l.ekInk)}</span>
+          </div>
+          <details class="mer" style="margin-top:1rem"><summary>Hva vektlegger banken?</summary>
+            <p class="liten"><b>Positivt:</b> fast jobb og stigende inntekt, ingen betalingsanmerkninger, egenkapital (10–20 % er bra), avdrag betalt i tide, evne til å spare (særlig BSU), dokumentert orden i økonomien og lavt forbruk, ingen bil eller barn, kausjonister eller foreldre som kan bidra.</p>
+            <p class="liten"><b>Negativt:</b> betalingsanmerkninger, fare for arbeidsledighet, kredittkortgjeld, høyt forbruk, overtrukket konto, høy fellesgjeld, personlig næringsdrivende. Banken regner også med at du skal tåle en renteøkning på minst 3 prosentpoeng.</p>
+            <p class="demp liten">Kalkulatoren trekker fra 40 000 kr som buffer på bankkonto, slik Excel-arket gjorde.</p>
+          </details>
+        </div>
+      </div>
+      ${PROFILFELT.map(([tittel, felter], i) => `<details class="kort" ${i < 5 ? 'open' : ''}><summary><h3 style="display:inline">${tittel}</h3></summary><div class="felt" style="margin-top:.8rem">${felter.map(felt).join('')}</div>
+        ${tittel === 'Deg' ? `<p class="demp">Inntekt før skatt: <b>${kr(B.inntektForSkatt(p))}</b></p>` : ''}
+        ${tittel === 'Husstand' ? `<p class="demp liten">Barn: ${(p.barn || []).map((b) => esc(b.navn) + (b.alder ? ` (${b.alder} år)` : '')).join(', ') || 'ingen registrert'}</p>` : ''}</details>`).join('')}`;
+  },
+  etter(d) {
+    const f = B.formue(d.profil);
+    graf($('#gFormue'), {
+      type: 'bar', data: { labels: ['Inntektsskapende', 'Utgiftsskapende', 'Gjeld'], datasets: [{ data: [f.inntektsskapende, f.utgiftsskapende, f.gjeld], backgroundColor: ['#6cc29a', '#5b8def', '#e57373'], borderRadius: 6 }] },
+      options: { plugins: { legend: { display: false }, tooltip: krTooltip }, scales: { y: { ticks: krTick } } },
+    });
+    $$('[data-profil]').forEach((el) => el.addEventListener('change', async () => {
+      await lagre(S.aar, (dd) => { dd.profil = { ...dd.profil, [el.dataset.profil]: el.dataset.type === 't' ? el.value : tolkTall(el.value) }; }); tegn();
+    }));
+    $$('[data-lan]').forEach((el) => el.addEventListener('change', async () => {
+      await lagre(S.aar, (dd) => { dd.lan = { ...dd.lan, [el.dataset.lan]: el.type === 'checkbox' ? el.checked : tolkTall(el.value) }; }); tegn();
+    }));
+  },
+};
+
+// ---------- Innstillinger ----------
+const innstillinger = {
+  html() {
+    const kat = kategorier();
+    const antall = Object.values(L.hent().aar).reduce((s, d) => s + (d.transaksjoner?.length || 0), 0);
+    return `
+      <div class="kort"><h3>Sikkerhetskopi</h3>
+        <p>Alle data (${Object.keys(L.hent().aar).length} år, ${fmt0.format(antall)} posteringer) lagres trygt i skyen og synkes mellom PC og mobil. I tillegg tas det automatisk backup hver natt til skrivebordet på JS Claude.</p>
+        <div class="knapper">
+          <button class="knapp hoved" data-handling="lastNed">⬇ Last ned backup (JSON)</button>
+          <button class="knapp" data-handling="excel">⬇ Eksporter til Excel</button>
+          <label class="knapp" style="margin:0;color:inherit">⬆ Gjenopprett fra backup-fil<input type="file" id="importFil" accept=".json,application/json" hidden></label>
+        </div>
+        <p class="demp liten">Gjenoppretting overskriver årene som finnes i filen.</p>
+      </div>
+      <div class="kort"><h3>Kategorier</h3>
+        <p class="demp liten">Du kan gi kategoriene nye navn eller lage nye underkategorier. Koden bestemmer hvilken hovedpost de hører til (f.eks. 37 havner under «Daglig liv»).</p>
+        <div class="tabell-wrap"><table><thead><tr><th style="width:80px">Kode</th><th>Navn</th></tr></thead><tbody>
+        ${kat.map((k, i) => `<tr><td class="${erHovedgruppe(k.kode) ? '' : 'demp'}">${k.kode}</td><td><input data-katnavn="${i}" value="${esc(k.navn)}" style="margin:0;${erHovedgruppe(k.kode) ? 'font-weight:600' : ''}"></td></tr>`).join('')}
+        </tbody></table></div>
+        <div class="knapper"><input id="nyKode" placeholder="Ny kode, f.eks. 37" inputmode="numeric" style="width:180px;margin:0"><input id="nyKatNavn" placeholder="Navn" style="width:220px;margin:0"><button class="knapp" data-handling="nyKategori">Legg til kategori</button></div>
+      </div>
+      <div class="kort"><h3>Konto</h3>
+        <p>${L.demoModus ? 'Demo-modus (ingen sky-lagring).' : 'Innlogget som <b>' + esc(S.bruker?.email || '') + '</b>.'} Du forblir innlogget på denne enheten til du logger ut.</p>
+        <button class="knapp" data-handling="loggUt">Logg ut</button>
+      </div>`;
+  },
+  etter() {
+    $$('[data-katnavn]').forEach((el) => el.addEventListener('change', async () => {
+      const kat = kategorier().map((k) => ({ ...k })); kat[+el.dataset.katnavn].navn = el.value.trim() || kat[+el.dataset.katnavn].navn;
+      S.stilleRender = true; await L.lagreOppsett({ ...(L.hent().oppsett || {}), kategorier: kat }); toast('Lagret');
+    }));
+    $('#importFil').addEventListener('change', async (e) => {
+      const fil = e.target.files[0]; if (!fil) return;
+      try {
+        const json = JSON.parse(await fil.text());
+        if (json.format !== 'heidis-budsjett' || !json.aar) throw new Error('Dette ser ikke ut som en backup fra Heidis budsjett.');
+        const aar = Object.keys(json.aar);
+        if (!confirm(`Gjenopprette ${aar.length} år (${aar.join(', ')}) fra filen? Eksisterende data for disse årene blir erstattet.`)) return;
+        if (json.kategorier && !json.oppsett) json.oppsett = { kategorier: json.kategorier };
+        await L.importer(json); toast('Gjenopprettet ' + aar.length + ' år'); tegn();
+      } catch (err) { alert('Kunne ikke lese filen: ' + err.message); }
+    });
+  },
+};
+
+// ---------- Handlinger (klikk) ----------
+document.addEventListener('click', async (e) => {
+  const post = e.target.closest('[data-post]');
+  if (post) { $('#dlgListe').open && $('#dlgListe').close(); apnePost(post.dataset.post, +post.dataset.aar); return; }
+  if (e.target.closest('[data-filter-mangler]')) { S.filterKat = 'mangler'; return; }
+  const h = e.target.closest('[data-handling]'); if (!h) return;
+  const a = h.dataset.handling;
+  if (a === 'loggUt') return L.loggUt();
+  if (a === 'kopierBudsjett') { const fra = L.hent().aar[h.dataset.fra].budsjett; await lagre(S.aar, (d) => { d.budsjett = JSON.parse(JSON.stringify(fra)); }); tegn(); }
+  if (a === 'nyttBudsjett') { await lagre(S.aar, (d) => { d.budsjett = { poster: [{ id: nyId(), navn: 'Mat', belop: 0, kat: 31 }], lonn: {} }; }); tegn(); }
+  if (a === 'nyPost') { await lagre(S.aar, (d) => { d.budsjett.poster.push({ id: nyId(), navn: 'Ny post', belop: 0 }); }); tegn(); }
+  if (a === 'slettPost') { if (confirm('Fjerne denne budsjettposten?')) { await lagre(S.aar, (d) => { d.budsjett.poster.splice(+h.dataset.i, 1); }); tegn(); } }
+  if (a === 'lastNed') lastNedBackup();
+  if (a === 'excel') eksporterExcel();
+  if (a === 'nyKategori') {
+    const kode = parseInt($('#nyKode').value, 10), navn = $('#nyKatNavn').value.trim();
+    if (!(kode >= 10 && kode <= 119) || !navn) return alert('Skriv inn en kode mellom 10 og 119 og et navn.');
+    if (kategorier().some((k) => k.kode === kode)) return alert('Koden finnes allerede.');
+    const kat = [...kategorier(), { kode, navn }].sort((x, y) => x.kode - y.kode);
+    await L.lagreOppsett({ ...(L.hent().oppsett || {}), kategorier: kat }); tegn();
+  }
+});
+
+function lastNed(navn, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = navn; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function lastNedBackup() {
+  const d = L.hent();
+  const fil = { format: 'heidis-budsjett', versjon: 1, eksportert: new Date().toISOString(), oppsett: d.oppsett, aar: d.aar };
+  lastNed(`heidis-budsjett-backup-${idag()}.json`, new Blob([JSON.stringify(fil, null, 1)], { type: 'application/json' }));
+}
+async function eksporterExcel() {
+  if (!window.XLSX) {
+    await new Promise((ok, feil) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = ok; s.onerror = feil; document.head.appendChild(s); });
+  }
+  const wb = XLSX.utils.book_new();
+  for (const aar of alleAar().filter((a) => L.hent().aar[a]).reverse()) {
+    const d = aarData(aar);
+    const rader = [['Dato', 'Tekst', 'Ut', 'Inn', 'Kode', 'Kategori', 'Notat']].concat(
+      [...d.transaksjoner].sort((a, b) => a.d.localeCompare(b.d)).map((t) => [t.d, t.tekst, t.ut || '', t.inn || '', t.kat ?? '', katNavn(t.kat), [t.ref, t.notat].filter(Boolean).join(' ')]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rader), `Posteringer ${aar}`);
+    const r = B.regnskap(d.transaksjoner);
+    const reg = [['Kode', 'Kategori', ...MND3, 'Totalt']];
+    const linje = (k, navn, arr) => reg.push([k, navn, ...arr.map((v) => Math.round(v * 100) / 100), Math.round(arr.reduce((a, b) => a + b, 0) * 100) / 100]);
+    linje('', 'Inntekter', r.inntekt); linje('', 'Utgifter', r.utgifter); linje('', 'Overskudd', r.resultat); reg.push([]);
+    for (const k of kategorier()) linje(k.kode, k.navn, erHovedgruppe(k.kode) ? r.gruppe[k.kode] || new Array(12).fill(0) : r.kat[k.kode] || new Array(12).fill(0));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(reg), `Regnskap ${aar}`);
+  }
+  XLSX.writeFile(wb, `heidis-budsjett-${idag()}.xlsx`);
+}
+
+// ---------- Ny / endre postering ----------
+let redigerer = null; // { id, aar }
+function tekstForslag() {
+  // Siste kategori og retning per tekst, nyeste først
+  const kart = new Map();
+  const alle = Object.values(L.hent().aar).flatMap((d) => d.transaksjoner || []).sort((a, b) => b.d.localeCompare(a.d));
+  for (const t of alle) { const k = (t.tekst || '').trim(); if (k && t.kat != null && !kart.has(k.toLowerCase())) kart.set(k.toLowerCase(), { tekst: k, kat: t.kat, inn: !!t.inn && !t.ut }); }
+  return kart;
+}
+let forslag = new Map();
+function apnePost(id = null, aar = S.aar) {
+  forslag = tekstForslag();
+  $('#tekstListe').innerHTML = [...forslag.values()].slice(0, 600).map((f) => `<option value="${esc(f.tekst)}">`).join('');
+  redigerer = id ? { id, aar } : null;
+  const t = id ? aarData(aar).transaksjoner.find((x) => x.id === id) : null;
+  $('#postTittel').textContent = t ? 'Endre postering' : 'Ny postering';
+  $('#pSlett').hidden = !t; $('#pLagreNy').hidden = !!t;
+  const inn = t ? (erInntekt(t.kat) || (!t.ut && !!t.inn)) : false;
+  $(`input[name=retning][value=${inn ? 'inn' : 'ut'}]`).checked = true;
+  $('#pTekst').value = t?.tekst || '';
+  $('#pBelop').value = t ? fmt2.format(Math.abs((t.ut || 0) - (t.inn || 0)) || t.ut || t.inn || 0) : '';
+  const standardDato = S.aar === new Date().getFullYear() ? idag() : `${S.aar}-01-01`;
+  $('#pDato').value = t?.d || standardDato;
+  $('#pNotat').value = [t?.ref, t?.notat].filter(Boolean).join(' · ');
+  oppdaterKatValg(inn, t?.kat ?? (inn ? 11 : ''));
+  $('#pHint').textContent = '';
+  $('#dlgPost').showModal();
+  setTimeout(() => (t ? $('#pBelop') : $('#pTekst')).focus(), 30);
+}
+function oppdaterKatValg(inn, valgt) {
+  const kat = kategorier().filter((k) => erInntekt(k.kode) === inn);
+  $('#pKat').innerHTML = `<option value="" disabled ${valgt === '' || valgt == null ? 'selected' : ''}>Velg kategori …</option>` +
+    katValg(kat, valgt).replace(/<optgroup label="[^"]*">\s*<\/optgroup>/g, '');
+}
+$$('input[name=retning]').forEach((r) => r.addEventListener('change', () => oppdaterKatValg(r.value === 'inn' && r.checked, r.value === 'inn' ? 11 : '')));
+$('#pTekst').addEventListener('input', () => {
+  const f = forslag.get($('#pTekst').value.trim().toLowerCase());
+  if (!f) return;
+  const inn = erInntekt(f.kat);
+  $(`input[name=retning][value=${inn ? 'inn' : 'ut'}]`).checked = true;
+  oppdaterKatValg(inn, f.kat);
+  $('#pHint').textContent = `Kategori foreslått ut fra tidligere: ${katNavn(f.kat)}`;
+});
+async function lagrePost(ny) {
+  const skjema = $('#postSkjema');
+  if (!skjema.reportValidity()) return;
+  const belop = tolkTall($('#pBelop').value);
+  if (!belop) { $('#pBelop').focus(); return; }
+  const kat = +$('#pKat').value;
+  const inn = $('input[name=retning]:checked').value === 'inn';
+  const dato = $('#pDato').value; const aar = +dato.slice(0, 4);
+  const gammel = redigerer ? aarData(redigerer.aar).transaksjoner.find((x) => x.id === redigerer.id) : null;
+  const t = { id: gammel?.id || nyId(), d: dato, tekst: $('#pTekst').value.trim(), kat, [inn ? 'inn' : 'ut']: Math.abs(belop) };
+  const notat = $('#pNotat').value.trim(); if (notat) t.notat = notat;
+  if (redigerer && redigerer.aar !== aar) await lagre(redigerer.aar, (d) => { d.transaksjoner = d.transaksjoner.filter((x) => x.id !== redigerer.id); });
+  await lagre(aar, (d) => {
+    const i = d.transaksjoner.findIndex((x) => x.id === t.id);
+    if (i >= 0) d.transaksjoner[i] = t; else d.transaksjoner.push(t);
+    d.transaksjoner.sort((a, b) => a.d.localeCompare(b.d));
+  });
+  toast(`Lagret: ${t.tekst || katNavn(kat)} ${kr2(belop)}`);
+  if (aar !== S.aar) S.aar = aar;
+  tegn();
+  if (ny) { const dato0 = $('#pDato').value; apnePost(); $('#pDato').value = dato0; }
+  else $('#dlgPost').close();
+}
+$('#postSkjema').addEventListener('submit', (e) => { e.preventDefault(); lagrePost(false); });
+$('#pLagreNy').addEventListener('click', () => lagrePost(true));
+$('#pAvbryt').addEventListener('click', () => $('#dlgPost').close());
+$('#pSlett').addEventListener('click', async () => {
+  if (!redigerer || !confirm('Slette denne posteringen?')) return;
+  const { id, aar } = redigerer;
+  await lagre(aar, (d) => { d.transaksjoner = d.transaksjoner.filter((x) => x.id !== id); });
+  $('#dlgPost').close(); toast('Slettet'); tegn();
+});
+
+// ---------- Oppstart ----------
+$('#nyKnapp').onclick = () => apnePost();
+$('#fab').onclick = () => apnePost();
+$('#loggUt').onclick = () => L.loggUt();
+$('#aarValg').onchange = (e) => { S.aar = +e.target.value; tegn(); };
+$('#aarForrige').onclick = () => { S.aar--; tegn(); };
+$('#aarNeste').onclick = () => { S.aar++; tegn(); };
+window.addEventListener('hashchange', gaaTil);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$('#app').hidden && !$('#dlgPost').open) { e.preventDefault(); apnePost(); }
+});
+
+$('#loginSkjema').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const feil = $('#loginFeil'); feil.hidden = true;
+  try { await L.loggInn($('#epost').value.trim(), $('#passord').value); }
+  catch (err) {
+    feil.textContent = /invalid|wrong|user-not-found|credential/i.test(err.code || err.message) ? 'Feil e-post eller passord.' : /too-many/i.test(err.code || '') ? 'For mange forsøk. Vent litt og prøv igjen.' : 'Kunne ikke logge inn: ' + err.message;
+    feil.hidden = false;
+  }
+});
+$('#glemt').addEventListener('click', async () => {
+  const ep = $('#epost').value.trim();
+  if (!ep) { $('#epost').focus(); alert('Skriv inn e-postadressen først.'); return; }
+  try { await L.glemtPassord(ep); alert('Hvis adressen er registrert, er det sendt en e-post med lenke for å lage nytt passord.'); }
+  catch (err) { alert('Kunne ikke sende: ' + err.message); }
+});
+
+L.paaEndring(() => {
+  if ($('#app').hidden) return;
+  if (S.stilleRender) { S.stilleRender = false; return; }
+  const a = document.activeElement;
+  if (a && $('#side').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return; // ikke forstyrr mens hun skriver
+  tegn();
+});
+
+L.start(
+  (bruker) => {
+    S.bruker = bruker;
+    $('#laster').hidden = true; $('#login').hidden = true; $('#app').hidden = false;
+    gaaTil();
+  },
+  () => {
+    $('#laster').hidden = true; $('#app').hidden = true; $('#login').hidden = false;
+    $('#demoTekst').hidden = !L.demoModus;
+  },
+).catch((e) => { console.error(e); $('#laster').innerHTML = '<p class="feil">Kunne ikke starte appen: ' + esc(e.message) + '</p>'; });
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -1,0 +1,7 @@
+{
+  "apiKey": "LIM INN apiKey FRA js/firebase-config.js",
+  "projectId": "LIM INN projectId",
+  "heidiUid": "LIM INN Heidis User UID fra Firebase > Authentication",
+  "epost": "backup-kontoens e-post",
+  "passord": "backup-kontoens passord"
+}
