@@ -231,3 +231,4 @@ main { max-width: none; padding: 1rem 1.1rem; }
 @media (max-width: 1400px) { .regnskap th:first-child, .regnskap td:first-child { width: 11.5em; } }
 html.stor-skrift .app { grid-template-columns: 215px 1fr; }
 html.stor-skrift .meny nav a { padding-left: .6rem; padding-right: .6rem; }
+@media (max-width: 760px) { .regnskap tr > :nth-last-child(1):not([colspan]), .regnskap tr > :nth-last-child(2):not([colspan]) { position: static; } .regnskap th:first-child, .regnskap td:first-child { width: 9em; } }
