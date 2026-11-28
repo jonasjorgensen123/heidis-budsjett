@@ -28,7 +28,8 @@ function kategorier() {
   const o = L.hent().oppsett;
   return o?.kategorier?.length ? o.kategorier : STANDARD_KATEGORIER;
 }
-const katNavn = (k) => kategorier().find((x) => x.kode === k)?.navn ?? (k == null ? 'Mangler kategori' : 'Kategori ' + k);
+const katNavnRen = (k) => kategorier().find((x) => x.kode === k)?.navn ?? (k == null ? 'Mangler kategori' : 'Kategori ' + k);
+const katNavn = (k) => (k == null ? 'Mangler kategori' : `${k} ${katNavnRen(k)}`);
 const alleAar = () => {
   const a = new Set(Object.keys(L.hent().aar).map(Number));
   a.add(new Date().getFullYear());
@@ -160,7 +161,7 @@ const posteringer = {
     const kat = kategorier();
     const sok = S.sok.toLowerCase();
     let liste = d.transaksjoner.filter((t) =>
-      (!sok || (t.tekst || '').toLowerCase().includes(sok) || katNavn(t.kat).toLowerCase().includes(sok) || String(t.ut || t.inn).includes(sok)) &&
+      (!sok || (t.tekst || '').toLowerCase().includes(sok) || katNavn(t.kat).toLowerCase().includes(sok) || String(t.kat) === sok || String(t.ut || t.inn).includes(sok)) &&
       (!S.filterKat || (S.filterKat === 'mangler' ? t.kat == null : (S.filterKat.startsWith('g') ? gruppeAv(t.kat) === +S.filterKat.slice(1) && t.kat != null : t.kat === +S.filterKat))) &&
       (!S.filterMnd || +t.d.slice(5, 7) === +S.filterMnd));
     liste.sort((a, b) => b.d.localeCompare(a.d));
@@ -193,9 +194,9 @@ function katValg(kat, valgt, medGrupper = false) {
   return grupper.map((g) => {
     const under = kat.filter((k) => gruppeAv(k.kode) === g);
     const hoved = under.find((k) => k.kode === g);
-    return `<optgroup label="${esc(hoved?.navn || g)}">
-      ${medGrupper ? `<option value="g${g}" ${valgt === 'g' + g ? 'selected' : ''}>Hele «${esc(hoved?.navn)}»</option>` : ''}
-      ${under.map((k) => `<option value="${k.kode}" ${String(valgt) === String(k.kode) ? 'selected' : ''}>${esc(k.navn)}${k.kode === g ? ' (generelt)' : ''}</option>`).join('')}
+    return `<optgroup label="${g} ${esc(hoved?.navn || '')}">
+      ${medGrupper ? `<option value="g${g}" ${valgt === 'g' + g ? 'selected' : ''}>Hele «${g} ${esc(hoved?.navn)}»</option>` : ''}
+      ${under.map((k) => `<option value="${k.kode}" ${String(valgt) === String(k.kode) ? 'selected' : ''}>${k.kode} ${esc(k.navn)}${k.kode === g ? ' (generelt)' : ''}</option>`).join('')}
     </optgroup>`;
   }).join('');
 }
@@ -214,7 +215,7 @@ const regnskap = {
       const apen = S.apneGrupper.has(g);
       const under = kat.filter((k) => gruppeAv(k.kode) === g);
       return rad(katNavn(g), r.gruppe[g], 'g' + g, '', 'gruppe' + (apen ? ' apen' : '')) +
-        (apen ? under.map((k) => rad(k.kode === g ? katNavn(g) + ' (generelt)' : k.navn, r.kat[k.kode] || new Array(12).fill(0), k.kode, '', 'under')).join('') : '');
+        (apen ? under.map((k) => rad(k.kode === g ? katNavn(g) + ' (generelt)' : katNavn(k.kode), r.kat[k.kode] || new Array(12).fill(0), k.kode, '', 'under')).join('') : '');
     };
     return `<div class="info">Klikk på en hovedpost for å se underpostene, og på et tall for å se kvitteringene bak det. «Snitt» er per måned med registrert inntekt (${r.mndMedData} mnd).</div>
     <div class="kort"><div class="tabell-wrap"><table class="regnskap">
@@ -398,7 +399,7 @@ const analyse = {
     hvorGrafen($('#gHvor2'), r);
     const t10 = B.topp10(r, kategorier());
     graf($('#gTopp'), {
-      type: 'bar', data: { labels: t10.map((x) => x.navn), datasets: [{ label: 'Utgift', data: t10.map((x) => x.belop), backgroundColor: t10.map((x) => GRUPPEFARGER[gruppeAv(x.kode)]), borderRadius: 4 }] },
+      type: 'bar', data: { labels: t10.map((x) => (x.kode != null ? x.kode + ' ' : '') + x.navn), datasets: [{ label: 'Utgift', data: t10.map((x) => x.belop), backgroundColor: t10.map((x) => GRUPPEFARGER[gruppeAv(x.kode)]), borderRadius: 4 }] },
       options: { indexAxis: 'y', plugins: { legend: { display: false }, tooltip: krTooltip }, scales: { x: { ticks: krTick } } },
     });
     const mg = (id, rader) => graf($('#' + id), {
@@ -562,7 +563,7 @@ async function eksporterExcel() {
   for (const aar of alleAar().filter((a) => L.hent().aar[a]).reverse()) {
     const d = aarData(aar);
     const rader = [['Dato', 'Tekst', 'Ut', 'Inn', 'Kode', 'Kategori', 'Notat']].concat(
-      [...d.transaksjoner].sort((a, b) => a.d.localeCompare(b.d)).map((t) => [t.d, t.tekst, t.ut || '', t.inn || '', t.kat ?? '', katNavn(t.kat), [t.ref, t.notat].filter(Boolean).join(' ')]));
+      [...d.transaksjoner].sort((a, b) => a.d.localeCompare(b.d)).map((t) => [t.d, t.tekst, t.ut || '', t.inn || '', t.kat ?? '', katNavnRen(t.kat), [t.ref, t.notat].filter(Boolean).join(' ')]));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rader), `Kvitteringer ${aar}`);
     const r = B.regnskap(d.transaksjoner);
     const reg = [['Kode', 'Kategori', ...MND3, 'Totalt']];
