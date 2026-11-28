@@ -80,6 +80,10 @@ function tegn() {
   $('#side').innerHTML = side.html(d, r);
   side.etter?.(d, r);
 }
+const F = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+function tema() { try { return localStorage.getItem('hb-tema') || 'blaa'; } catch { return 'blaa'; } }
+function settTema(v) { try { localStorage.setItem('hb-tema', v); } catch {} document.documentElement.dataset.tema = v; }
+settTema(tema());
 function skrift() { try { return localStorage.getItem('hb-skrift') || 'normal'; } catch { return 'normal'; } }
 function settSkrift(v) { try { localStorage.setItem('hb-skrift', v); } catch {} document.documentElement.classList.toggle('stor-skrift', v === 'stor'); }
 settSkrift(skrift());
@@ -126,10 +130,10 @@ const oversikt = {
     graf($('#gMnd'), {
       type: 'bar',
       data: { labels: MND3, datasets: [
-        { label: 'Inntekter', data: r.inntekt, backgroundColor: '#1fa84a', borderRadius: 4 },
-        { label: 'Utgifter', data: r.utgifter, backgroundColor: '#e8692e', borderRadius: 4 },
-        { type: 'line', label: 'Overskudd', data: r.resultat, borderColor: '#00681e', backgroundColor: '#00681e', tension: .3, pointRadius: 3,
-          segment: { borderColor: (c) => (c.p1.parsed.y < 0 ? '#b3001b' : '#00681e') } },
+        { label: 'Inntekter', data: r.inntekt, backgroundColor: F('--graf-inn'), borderRadius: 4 },
+        { label: 'Utgifter', data: r.utgifter, backgroundColor: F('--graf-ut'), borderRadius: 4 },
+        { type: 'line', label: 'Overskudd', data: r.resultat, borderColor: F('--pluss'), backgroundColor: F('--pluss'), tension: .3, pointRadius: 3,
+          segment: { borderColor: (c) => (c.p1.parsed.y < 0 ? F('--minus') : F('--pluss')) } },
       ] },
       options: { scales: { y: { ticks: krTick } }, plugins: { tooltip: krTooltip } },
     });
@@ -393,9 +397,9 @@ const analyse = {
     graf($('#gAar'), {
       type: 'bar',
       data: { labels: aar, datasets: [
-        { label: 'Inntekter', data: ra.map((x) => x.totInntekt), backgroundColor: '#1fa84a', borderRadius: 4 },
-        { label: 'Utgifter', data: ra.map((x) => x.totUtgifter), backgroundColor: '#e8692e', borderRadius: 4 },
-        { type: 'line', label: 'Overskudd', data: ra.map((x) => x.totResultat), borderColor: '#00681e', backgroundColor: '#00681e', tension: .3 },
+        { label: 'Inntekter', data: ra.map((x) => x.totInntekt), backgroundColor: F('--graf-inn'), borderRadius: 4 },
+        { label: 'Utgifter', data: ra.map((x) => x.totUtgifter), backgroundColor: F('--graf-ut'), borderRadius: 4 },
+        { type: 'line', label: 'Overskudd', data: ra.map((x) => x.totResultat), borderColor: F('--pluss'), backgroundColor: F('--pluss'), tension: .3 },
       ] },
       options: { scales: { y: { ticks: krTick } }, plugins: { tooltip: krTooltip },
         onClick: (_, el) => { if (el[0]) { S.aar = aar[el[0].index]; location.hash = 'oversikt'; tegn(); } } },
@@ -409,7 +413,7 @@ const analyse = {
     const mg = (id, rader) => graf($('#' + id), {
       type: 'bar', data: { labels: rader.map((x) => x.navn), datasets: [
         { label: 'Faktisk', data: rader.map((x) => x.faktisk * 100), backgroundColor: '#5b8def', borderRadius: 4 },
-        { label: 'Ideelt', data: rader.map((x) => x.ideell * 100), backgroundColor: '#1fa84a', borderRadius: 4 }] },
+        { label: 'Ideelt', data: rader.map((x) => x.ideell * 100), backgroundColor: F('--graf-inn'), borderRadius: 4 }] },
       options: { scales: { y: { ticks: { callback: (v) => v + ' %' } } }, plugins: { tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.raw.toFixed(1)} %` } } } },
     });
     mg('gM1', a.modell502030); mg('gM2', a.modell60);
@@ -469,7 +473,7 @@ const formue = {
   etter(d) {
     const f = B.formue(d.profil);
     graf($('#gFormue'), {
-      type: 'bar', data: { labels: ['Inntektsskapende', 'Utgiftsskapende', 'Gjeld'], datasets: [{ data: [f.inntektsskapende, f.utgiftsskapende, f.gjeld], backgroundColor: ['#1fa84a', '#5b8def', '#e57373'], borderRadius: 6 }] },
+      type: 'bar', data: { labels: ['Inntektsskapende', 'Utgiftsskapende', 'Gjeld'], datasets: [{ data: [f.inntektsskapende, f.utgiftsskapende, f.gjeld], backgroundColor: [F('--graf-inn'), '#5b8def', '#e57373'], borderRadius: 6 }] },
       options: { plugins: { legend: { display: false }, tooltip: krTooltip }, scales: { y: { ticks: krTick } } },
     });
     $$('[data-profil]').forEach((el) => el.addEventListener('change', async () => {
@@ -495,6 +499,12 @@ const innstillinger = {
           <label class="knapp" style="margin:0;color:inherit">⬆ Gjenopprett fra backup-fil<input type="file" id="importFil" accept=".json,application/json" hidden></label>
         </div>
         <p class="demp liten">Gjenoppretting overskriver årene som finnes i filen.</p>
+      </div>
+      <div class="kort"><h3>Farger</h3>
+        <p class="demp liten">Velg fargene som er lettest å lese på din skjerm.</p>
+        <div class="knapper">
+          ${[['blaa', 'Blå'], ['svart', 'Svart/hvit (høy kontrast)'], ['gronn', 'Grønn']].map(([v, n]) => `<button class="knapp ${tema() === v ? 'hoved' : ''}" data-handling="tema" data-tema="${v}">${n}</button>`).join('')}
+        </div>
       </div>
       <div class="kort"><h3>Skriftstørrelse</h3>
         <div class="knapper">
@@ -545,6 +555,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'nyttBudsjett') { await lagre(S.aar, (d) => { d.budsjett = { poster: [{ id: nyId(), navn: 'Mat', belop: 0, kat: 31 }], lonn: {} }; }); tegn(); }
   if (a === 'nyPost') { await lagre(S.aar, (d) => { d.budsjett.poster.push({ id: nyId(), navn: 'Ny post', belop: 0 }); }); tegn(); }
   if (a === 'slettPost') { if (confirm('Fjerne denne budsjettposten?')) { await lagre(S.aar, (d) => { d.budsjett.poster.splice(+h.dataset.i, 1); }); tegn(); } }
+  if (a === 'tema') { settTema(h.dataset.tema); tegn(); }
   if (a === 'skrift') { settSkrift(h.dataset.str); tegn(); }
   if (a === 'lastNed') lastNedBackup();
   if (a === 'excel') eksporterExcel();
