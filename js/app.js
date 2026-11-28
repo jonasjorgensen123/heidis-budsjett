@@ -55,7 +55,7 @@ async function lagre(aar, endre, stille = true) {
 // ---------- Navigasjon ----------
 const SIDER = [
   ['oversikt', '🏠', 'Oversikt'], ['posteringer', '🧾', 'Kvitteringer'], ['regnskap', '📅', 'Regnskap'],
-  ['budsjett', '🎯', 'Budsjett'], ['analyse', '📊', 'Analyse'], ['formue', '🏦', 'Formue og lån'], ['innstillinger', '⚙️', 'Innstillinger'],
+  ['budsjett', '🎯', 'Budsjett'], ['lonnbalanse', '💵', 'Lønn og balanse'], ['analyse', '📊', 'Analyse'], ['formue', '🏦', 'Formue og lån'], ['innstillinger', '⚙️', 'Innstillinger'],
 ];
 function tegnNav() {
   $('#nav').innerHTML = SIDER.map(([id, ik, navn]) => `<a href="#${id}" data-side="${id}" class="${S.side === id ? 'aktiv' : ''}"><span class="ik">${ik}</span><span>${navn}</span></a>`).join('');
@@ -76,7 +76,7 @@ function tegn() {
   $('#sidetittel').textContent = SIDER.find((s) => s[0] === S.side)[2];
   const d = aarData(S.aar);
   const r = B.regnskap(d.transaksjoner);
-  const side = { oversikt, posteringer, regnskap, budsjett, analyse, formue, innstillinger }[S.side];
+  const side = { oversikt, posteringer, regnskap, budsjett, lonnbalanse, analyse, formue, innstillinger }[S.side];
   $('#side').innerHTML = side.html(d, r);
   side.etter?.(d, r);
 }
@@ -314,36 +314,6 @@ const budsjett = {
           </tbody></table></div>
         <label style="margin-top:1rem">Notat <textarea data-bfelt="notat" rows="2">${esc(b.notat || '')}</textarea></label>
       </div>
-      <div class="grid g2">
-        <div class="kort"><h3>Lønnsberegning</h3>
-          <div class="felt">
-            ${bfelt('Arbeidsgiver', 'lonn.navn', b.lonn?.navn, 'text')}
-            ${bfelt('Total årslønn (100 %)', 'lonn.totalLonn', b.lonn?.totalLonn)}
-            ${bfelt('Stillingsbrøk (1 = 100 %)', 'lonn.stillingsbrok', b.lonn?.stillingsbrok)}
-            ${bfelt('Skattetrekk per mnd (tabell ' + esc(b.lonn?.tabell || '') + ')', 'lonn.trekkTabell', b.lonn?.trekkTabell)}
-            ${bfelt('Skattetabell', 'lonn.tabell', b.lonn?.tabell, 'text')}
-            ${bfelt('Trekk fagforening og pensjon per mnd', 'lonn.trekkPensjon', b.lonn?.trekkPensjon)}
-          </div>
-          <div class="resultatliste">
-            <span>Lønn etter stillingsbrøk</span><span class="tall">${kr(l.prosentLonn)}</span>
-            <span>Månedslønn brutto</span><span class="tall">${kr(l.mnd)}</span>
-            <span>Nettolønn (etter skatt)</span><span class="tall">${kr(l.netto)}</span>
-            <span><b>Utbetalt per måned</b></span><span class="tall stor">${kr(l.utbetaltMnd)}</span>
-            <span><b>Utbetalt per år etter skatt</b></span><span class="tall stor">${kr(l.utbetaltAar)}</span>
-          </div>
-          ${b.lonn?.notat ? `<p class="demp liten">Notat: ${esc(b.lonn.notat)}</p>` : ''}
-        </div>
-        <div class="kort"><h3>Balanse</h3>
-          <div class="tabell-wrap"><table><thead><tr><th></th><th class="tall">Beregnet</th><th class="tall">Anslag</th><th class="tall">Faktisk ${S.aar}</th></tr></thead>
-          <tbody>
-            <tr><td>Inntekter</td><td class="tall">${n0(l.utbetaltAar)}</td><td class="tall"><input class="tall" data-bfelt="anslagInntekt" inputmode="decimal" value="${fmt0.format(+b.anslagInntekt || 0)}" style="width:110px;margin:0;margin-left:auto"></td><td class="tall">${n0(r.totInntekt)}</td></tr>
-            <tr><td>Utgifter</td><td class="tall">${n0(sum)}</td><td class="tall"><input class="tall" data-bfelt="anslagUtgifter" inputmode="decimal" value="${fmt0.format(+b.anslagUtgifter || 0)}" style="width:110px;margin:0;margin-left:auto"></td><td class="tall">${n0(r.totUtgifter)}</td></tr>
-            <tr class="sum"><td>Balanse</td><td class="tall ${fortegn(l.utbetaltAar - sum)}">${n0(l.utbetaltAar - sum)}</td>
-              <td class="tall ${fortegn((+b.anslagInntekt || 0) - (+b.anslagUtgifter || 0))}">${n0((+b.anslagInntekt || 0) - (+b.anslagUtgifter || 0))}</td>
-              <td class="tall ${fortegn(r.totResultat)}">${n0(r.totResultat)}</td></tr>
-          </tbody></table></div>
-          <p class="demp liten">«Faktisk» er alt som er registrert under Kvitteringer i ${S.aar}, inkludert sparing.</p>
-        </div>
       </div>`;
   },
   etter() {
@@ -385,6 +355,63 @@ const budsjett = {
       await lagreB((b) => { b.poster[i][f] = f === 'belop' ? tolkTall(el.value) : f === 'kat' ? (el.value === '' ? null : +el.value) : el.value; });
       tegn();
     }));
+    $$('[data-bfelt]').forEach((el) => el.addEventListener('change', async () => {
+      const sti = el.dataset.bfelt.split('.');
+      await lagreB((b) => {
+        let o = b; for (const s of sti.slice(0, -1)) o = o[s] ||= {};
+        o[sti.at(-1)] = el.type === 'text' || el.tagName === 'TEXTAREA' ? el.value : tolkTall(el.value);
+      });
+      tegn();
+    }));
+  },
+};
+// ---------- Lønn og balanse ----------
+const lonnbalanse = {
+  html(d, r) {
+    const b = d.budsjett;
+    if (!b) return budsjett.html(d, r);
+    const l = B.lonn(b.lonn);
+    const sum = B.budsjettSum(b);
+    return `
+      <div class="grid g3 mb">
+        ${nokkel('Budsjetterte utgifter', kr(sum), `${kr(sum / 12)} i måneden`)}
+        ${nokkel('Utbetalt lønn', kr(l.utbetaltAar), `${kr(l.utbetaltMnd)} i måneden`)}
+        ${nokkel('Balanse (lønn − budsjett)', `<span class="${fortegn(l.utbetaltAar - sum)}">${kr(l.utbetaltAar - sum)}</span>`, `${kr((l.utbetaltAar - sum) / 12)} i måneden`)}
+      </div>
+      <div class="grid g2">
+        <div class="kort"><h3>Lønnsberegning</h3>
+          <div class="felt">
+            ${bfelt('Arbeidsgiver', 'lonn.navn', b.lonn?.navn, 'text')}
+            ${bfelt('Total årslønn (100 %)', 'lonn.totalLonn', b.lonn?.totalLonn)}
+            ${bfelt('Stillingsbrøk (1 = 100 %)', 'lonn.stillingsbrok', b.lonn?.stillingsbrok)}
+            ${bfelt('Skattetrekk per mnd (tabell ' + esc(b.lonn?.tabell || '') + ')', 'lonn.trekkTabell', b.lonn?.trekkTabell)}
+            ${bfelt('Skattetabell', 'lonn.tabell', b.lonn?.tabell, 'text')}
+            ${bfelt('Trekk fagforening og pensjon per mnd', 'lonn.trekkPensjon', b.lonn?.trekkPensjon)}
+          </div>
+          <div class="resultatliste">
+            <span>Lønn etter stillingsbrøk</span><span class="tall">${kr(l.prosentLonn)}</span>
+            <span>Månedslønn brutto</span><span class="tall">${kr(l.mnd)}</span>
+            <span>Nettolønn (etter skatt)</span><span class="tall">${kr(l.netto)}</span>
+            <span><b>Utbetalt per måned</b></span><span class="tall stor">${kr(l.utbetaltMnd)}</span>
+            <span><b>Utbetalt per år etter skatt</b></span><span class="tall stor">${kr(l.utbetaltAar)}</span>
+          </div>
+          ${b.lonn?.notat ? `<p class="demp liten">Notat: ${esc(b.lonn.notat)}</p>` : ''}
+        </div>
+        <div class="kort"><h3>Balanse</h3>
+          <div class="tabell-wrap"><table><thead><tr><th></th><th class="tall">Beregnet</th><th class="tall">Anslag</th><th class="tall">Faktisk ${S.aar}</th></tr></thead>
+          <tbody>
+            <tr><td>Inntekter</td><td class="tall">${n0(l.utbetaltAar)}</td><td class="tall"><input class="tall" data-bfelt="anslagInntekt" inputmode="decimal" value="${fmt0.format(+b.anslagInntekt || 0)}" style="width:110px;margin:0;margin-left:auto"></td><td class="tall">${n0(r.totInntekt)}</td></tr>
+            <tr><td>Utgifter</td><td class="tall">${n0(sum)}</td><td class="tall"><input class="tall" data-bfelt="anslagUtgifter" inputmode="decimal" value="${fmt0.format(+b.anslagUtgifter || 0)}" style="width:110px;margin:0;margin-left:auto"></td><td class="tall">${n0(r.totUtgifter)}</td></tr>
+            <tr class="sum"><td>Balanse</td><td class="tall ${fortegn(l.utbetaltAar - sum)}">${n0(l.utbetaltAar - sum)}</td>
+              <td class="tall ${fortegn((+b.anslagInntekt || 0) - (+b.anslagUtgifter || 0))}">${n0((+b.anslagInntekt || 0) - (+b.anslagUtgifter || 0))}</td>
+              <td class="tall ${fortegn(r.totResultat)}">${n0(r.totResultat)}</td></tr>
+          </tbody></table></div>
+          <p class="demp liten">«Faktisk» er alt som er registrert under Kvitteringer i ${S.aar}, inkludert sparing.</p>
+        </div>
+      </div>`;
+  },
+  etter() {
+    const lagreB = (endre) => lagre(S.aar, (d) => endre(d.budsjett));
     $$('[data-bfelt]').forEach((el) => el.addEventListener('change', async () => {
       const sti = el.dataset.bfelt.split('.');
       await lagreB((b) => {
