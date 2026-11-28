@@ -251,3 +251,13 @@ html.stor-skrift .meny nav a { padding-left: .6rem; padding-right: .6rem; }
 .rydd-med input { width: 1.2em; height: 1.2em; margin: 0; }
 .rydd-egen { margin: 0; max-width: 320px; }
 .rydd-gruppe .knapper { margin-top: .6rem; }
+
+/* Notat synlig i kvitteringslisten */
+.post .notat { font-size: .95rem; color: var(--tekst); white-space: normal; overflow-wrap: anywhere; margin-top: .1rem; }
+/* Utgift rød, Inntekt grønn i «Ny kvittering» */
+.vippe label.ut span { color: #b3001b; }
+.vippe label.inn span { color: #006b2c; }
+.vippe label.ut input:checked + span { background: #b3001b; color: #fff; }
+.vippe label.inn input:checked + span { background: #006b2c; color: #fff; }
+/* Regnskap: overskriftene for Totalt og Snitt skal ligge over tallene når man ruller */
+.regnskap thead tr > th:nth-last-child(1):not([colspan]), .regnskap thead tr > th:nth-last-child(2):not([colspan]) { z-index: 4; top: 0; }

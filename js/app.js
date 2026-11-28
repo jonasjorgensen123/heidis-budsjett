@@ -160,7 +160,8 @@ function postRad(t) {
     <div class="dato">${d.getDate()}. ${MND3[d.getMonth()].toLowerCase()}</div>
     <div style="min-width:0"><div class="tekst">${esc(t.tekst) || '<span class="demp">(uten tekst)</span>'}</div>
       <div class="kat"><span class="prikk" style="background:${GRUPPEFARGER[gruppeAv(t.kat ?? 100)]}"></span>${esc(katNavn(t.kat))}
-      ${t.kat == null ? '<span class="merkelapp">mangler kategori</span>' : ''}${t.notat ? `<span class="demp" title="${esc(t.notat)}">📝</span>` : ''}</div></div>
+      ${t.kat == null ? '<span class="merkelapp">mangler kategori</span>' : ''}</div>
+      ${t.ref || t.notat ? `<div class="notat"><b>Notat:</b> ${esc([t.ref, t.notat].filter(Boolean).join(' · '))}</div>` : ''}</div>
     <div class="tall ${inn ? 'pluss' : ''}">${inn ? '+' : '−'} ${kr2(Math.abs(t.kat == null ? (t.ut || t.inn || 0) : b))}</div>
   </div>`;
 }
