@@ -80,10 +80,14 @@ function tegn() {
   $('#side').innerHTML = side.html(d, r);
   side.etter?.(d, r);
 }
+function skrift() { try { return localStorage.getItem('hb-skrift') || 'normal'; } catch { return 'normal'; } }
+function settSkrift(v) { try { localStorage.setItem('hb-skrift', v); } catch {} document.documentElement.classList.toggle('stor-skrift', v === 'stor'); }
+settSkrift(skrift());
 function graf(el, cfg) {
   if (!window.Chart) return;
   Chart.defaults.font.family = getComputedStyle(document.documentElement).fontFamily;
-  Chart.defaults.color = '#66746f';
+  Chart.defaults.color = '#1d2622';
+  Chart.defaults.font.size = document.documentElement.classList.contains('stor-skrift') ? 16 : 14;
   grafer.push(new Chart(el, { ...cfg, options: { responsive: true, maintainAspectRatio: false, ...cfg.options } }));
 }
 const krTick = { callback: (v) => fmt0.format(v) };
@@ -484,13 +488,19 @@ const innstillinger = {
     const antall = Object.values(L.hent().aar).reduce((s, d) => s + (d.transaksjoner?.length || 0), 0);
     return `
       <div class="kort"><h3>Sikkerhetskopi</h3>
-        <p>Alle data (${Object.keys(L.hent().aar).length} år, ${fmt0.format(antall)} kvitteringer) lagres trygt i skyen og synkes mellom PC og mobil. I tillegg tas det automatisk backup hver natt til skrivebordet på JS Claude.</p>
+        <p>Alle data (${Object.keys(L.hent().aar).length} år, ${fmt0.format(antall)} kvitteringer) lagres trygt i skyen og synkes mellom PC og mobil.</p>
         <div class="knapper">
           <button class="knapp hoved" data-handling="lastNed">⬇ Last ned backup (JSON)</button>
           <button class="knapp" data-handling="excel">⬇ Eksporter til Excel</button>
           <label class="knapp" style="margin:0;color:inherit">⬆ Gjenopprett fra backup-fil<input type="file" id="importFil" accept=".json,application/json" hidden></label>
         </div>
         <p class="demp liten">Gjenoppretting overskriver årene som finnes i filen.</p>
+      </div>
+      <div class="kort"><h3>Skriftstørrelse</h3>
+        <div class="knapper">
+          <button class="knapp ${skrift() === 'normal' ? 'hoved' : ''}" data-handling="skrift" data-str="normal">Normal skrift</button>
+          <button class="knapp ${skrift() === 'stor' ? 'hoved' : ''}" data-handling="skrift" data-str="stor" style="font-size:1.15em">Større skrift</button>
+        </div>
       </div>
       <div class="kort"><h3>Kategorier</h3>
         <p class="demp liten">Du kan gi kategoriene nye navn eller lage nye underkategorier. Koden bestemmer hvilken hovedpost de hører til (f.eks. 37 havner under «Daglig liv»).</p>
@@ -535,6 +545,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'nyttBudsjett') { await lagre(S.aar, (d) => { d.budsjett = { poster: [{ id: nyId(), navn: 'Mat', belop: 0, kat: 31 }], lonn: {} }; }); tegn(); }
   if (a === 'nyPost') { await lagre(S.aar, (d) => { d.budsjett.poster.push({ id: nyId(), navn: 'Ny post', belop: 0 }); }); tegn(); }
   if (a === 'slettPost') { if (confirm('Fjerne denne budsjettposten?')) { await lagre(S.aar, (d) => { d.budsjett.poster.splice(+h.dataset.i, 1); }); tegn(); } }
+  if (a === 'skrift') { settSkrift(h.dataset.str); tegn(); }
   if (a === 'lastNed') lastNedBackup();
   if (a === 'excel') eksporterExcel();
   if (a === 'nyKategori') {
