@@ -196,3 +196,8 @@ td, th { border-bottom-color: var(--linje); }
 /* Fargetema (Innstillinger → Farger) */
 html[data-tema="svart"] { --hoved: #000; --hoved-lys: #e8e8e8; --pluss: #000; --minus: #b3001b; --fokus: #000; --info-tekst: #000; --graf-inn: #333; --graf-ut: #e8692e; --tekst: #000; --demp: #1a1a1a; --linje: #9e9e9e; }
 html[data-tema="gronn"] { --hoved: #00681e; --hoved-lys: #e2f5e7; --pluss: #00681e; --fokus: #12a443; --info-tekst: #00501a; --graf-inn: #1fa84a; }
+
+/* Budsjett: kompakt tabell så kategori og beløp står nær hverandre */
+.budsjett-tabell { width: auto; }
+.budsjett-tabell td, .budsjett-tabell th { padding: .35rem .5rem; }
+.budsjett-tabell input, .budsjett-tabell select { margin: 0; }
