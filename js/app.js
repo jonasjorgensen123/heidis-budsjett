@@ -589,16 +589,22 @@ async function eksporterExcel() {
 // ---------- Ny / endre kvittering ----------
 let redigerer = null; // { id, aar }
 function tekstForslag() {
-  // Siste kategori og retning per tekst, nyeste først
+  // Per tekst: antall ganger brukt, siste kategori, siste beløp og siste dato (nyeste først)
   const kart = new Map();
   const alle = Object.values(L.hent().aar).flatMap((d) => d.transaksjoner || []).sort((a, b) => b.d.localeCompare(a.d));
-  for (const t of alle) { const k = (t.tekst || '').trim(); if (k && t.kat != null && !kart.has(k.toLowerCase())) kart.set(k.toLowerCase(), { tekst: k, kat: t.kat, inn: !!t.inn && !t.ut }); }
+  for (const t of alle) {
+    const k = (t.tekst || '').trim(); if (!k) continue;
+    const n = k.toLowerCase(); const f = kart.get(n);
+    if (f) { f.antall++; continue; }
+    if (t.kat == null) continue;
+    kart.set(n, { tekst: k, kat: t.kat, inn: !!t.inn && !t.ut, belop: Math.abs((t.ut || 0) - (t.inn || 0)) || t.ut || t.inn || 0, d: t.d, antall: 1 });
+  }
   return kart;
 }
 let forslag = new Map();
 function apnePost(id = null, aar = S.aar) {
   forslag = tekstForslag();
-  $('#tekstListe').innerHTML = [...forslag.values()].slice(0, 600).map((f) => `<option value="${esc(f.tekst)}">`).join('');
+  lukkKombo();
   redigerer = id ? { id, aar } : null;
   const t = id ? aarData(aar).transaksjoner.find((x) => x.id === id) : null;
   $('#postTittel').textContent = t ? 'Endre kvittering' : 'Ny kvittering';
@@ -621,7 +627,46 @@ function oppdaterKatValg(inn, valgt) {
     katValg(kat, valgt).replace(/<optgroup label="[^"]*">\s*<\/optgroup>/g, '');
 }
 $$('input[name=retning]').forEach((r) => r.addEventListener('change', () => oppdaterKatValg(r.value === 'inn' && r.checked, r.value === 'inn' ? 11 : '')));
+// «Hva?»: egen nedtrekksliste som filtrerer mens man skriver (mest brukte først)
+let komboTreff = [], komboValgt = -1;
+function lukkKombo() { $('#tekstListe').hidden = true; $('#pTekst').setAttribute('aria-expanded', 'false'); komboTreff = []; komboValgt = -1; }
+function visKombo() {
+  const q = $('#pTekst').value.trim().toLowerCase();
+  if (!q) { lukkKombo(); return; }
+  const alle = [...forslag.values()].filter((f) => f.tekst.toLowerCase().includes(q) && f.tekst.toLowerCase() !== q);
+  const poeng = (f) => (f.tekst.toLowerCase().startsWith(q) ? 0 : 1);
+  komboTreff = alle.sort((a, b) => poeng(a) - poeng(b) || b.antall - a.antall || b.d.localeCompare(a.d)).slice(0, 8);
+  if (!komboTreff.length) { lukkKombo(); return; }
+  komboValgt = -1;
+  tegnKombo();
+  $('#tekstListe').hidden = false; $('#pTekst').setAttribute('aria-expanded', 'true');
+}
+function tegnKombo() {
+  $('#tekstListe').innerHTML = komboTreff.map((f, i) => `<div class="kombo-valg ${i === komboValgt ? 'aktiv' : ''}" role="option" data-i="${i}">
+    <span class="kombo-tekst">${esc(f.tekst)}</span><span class="kombo-info">${esc(katNavn(f.kat))} · sist ${kr2(f.belop)}</span></div>`).join('');
+}
+function velgKombo(i) {
+  const f = komboTreff[i]; if (!f) return;
+  $('#pTekst').value = f.tekst; lukkKombo(); bruktForslag(f);
+  $('#pBelop').focus();
+}
+$('#tekstListe').addEventListener('mousedown', (e) => { const el = e.target.closest('[data-i]'); if (el) { e.preventDefault(); velgKombo(+el.dataset.i); } });
+$('#pTekst').addEventListener('keydown', (e) => {
+  if ($('#tekstListe').hidden) { if (e.key === 'ArrowDown') visKombo(); return; }
+  if (e.key === 'ArrowDown') { e.preventDefault(); komboValgt = Math.min(komboTreff.length - 1, komboValgt + 1); tegnKombo(); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); komboValgt = Math.max(0, komboValgt - 1); tegnKombo(); }
+  else if (e.key === 'Enter' && komboValgt >= 0) { e.preventDefault(); velgKombo(komboValgt); }
+  else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); lukkKombo(); }
+});
+$('#pTekst').addEventListener('blur', () => setTimeout(lukkKombo, 150));
+function bruktForslag(f) {
+  const inn = erInntekt(f.kat);
+  $(`input[name=retning][value=${inn ? 'inn' : 'ut'}]`).checked = true;
+  oppdaterKatValg(inn, f.kat);
+  $('#pHint').textContent = `Kategori foreslått ut fra tidligere: ${katNavn(f.kat)}`;
+}
 $('#pTekst').addEventListener('input', () => {
+  visKombo();
   const f = forslag.get($('#pTekst').value.trim().toLowerCase());
   if (!f) return;
   const inn = erInntekt(f.kat);

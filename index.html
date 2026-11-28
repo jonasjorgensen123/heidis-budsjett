@@ -61,8 +61,10 @@
         <label><input type="radio" name="retning" value="ut" checked><span>Utgift</span></label>
         <label><input type="radio" name="retning" value="inn"><span>Inntekt</span></label>
       </div>
-      <label>Hva? <input id="pTekst" list="tekstListe" autocomplete="off" placeholder="F.eks. Kiwi, Lønn Apotek1" required></label>
-      <datalist id="tekstListe"></datalist>
+      <div class="kombo">
+        <label>Hva? <input id="pTekst" autocomplete="off" placeholder="F.eks. Kiwi, Lønn Apotek1" required role="combobox" aria-autocomplete="list" aria-controls="tekstListe" aria-expanded="false"></label>
+        <div id="tekstListe" class="kombo-liste" role="listbox" hidden></div>
+      </div>
       <div class="rad2">
         <label>Beløp (kr) <input id="pBelop" inputmode="decimal" placeholder="0" required></label>
         <label>Dato <input id="pDato" type="date" required></label>

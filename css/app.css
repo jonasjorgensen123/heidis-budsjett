@@ -183,3 +183,12 @@ details.mer summary { cursor: pointer; color: var(--demp); margin-bottom: .6rem;
 ::placeholder { color: #4d5a55; opacity: 1; }
 .regnskap tr.under td:first-child { color: var(--tekst); }
 td, th { border-bottom-color: var(--linje); }
+
+/* «Hva?»-nedtrekk */
+.kombo { position: relative; }
+.kombo-liste { position: absolute; left: 0; right: 0; top: calc(100% - .6rem); z-index: 30; background: #fff; border: 2px solid var(--fokus); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.18); max-height: 15rem; overflow-y: auto; }
+.kombo-valg { display: flex; flex-direction: column; padding: .55rem .8rem; cursor: pointer; border-bottom: 1px solid var(--linje); }
+.kombo-valg:last-child { border-bottom: 0; }
+.kombo-valg:hover, .kombo-valg.aktiv { background: var(--hoved-lys); }
+.kombo-tekst { font-weight: 600; color: var(--tekst); }
+.kombo-info { font-size: .9rem; color: var(--demp); }
