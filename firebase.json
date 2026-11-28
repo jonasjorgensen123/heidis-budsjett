@@ -1,1 +1,1 @@
-{"hosting":{"public":".","ignore":["firebase.json","backup/**","**/.*","README.md","firestore.rules"]}}
+{"hosting":{"public":".","ignore":["firebase.json",".git/**","**/.git/**","backup/**","**/.*","README.md","firestore.rules"]}}
