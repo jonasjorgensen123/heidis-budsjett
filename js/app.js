@@ -211,15 +211,15 @@ const regnskap = {
     const kat = kategorier();
     const n = r.mndMedData || 12;
     const celle = (v, k, m, kls = '') => `<td class="tall ${kls} ${fortegn(v) === 'minus' && kls.includes('res') ? 'minus' : ''} ${k != null ? 'klikk' : ''}" ${k != null ? `data-k="${k}" data-m="${m}"` : ''}>${n0(v)}</td>`;
-    const rad = (navn, arr, k, kls = '', trKls = '') => `<tr class="${trKls}" ${trKls.includes('gruppe') ? `data-gruppe="${k}"` : ''}>
-      <td>${trKls.includes('gruppe') ? `<span class="pil">▸</span> ` : ''}${esc(navn)}</td>
+    const rad = (navn, arr, k, kls = '', trKls = '', farge = '') => `<tr class="${trKls}" ${trKls.includes('gruppe') ? `data-gruppe="${k}"` : ''}>
+      <td>${trKls.includes('gruppe') ? `<span class="pil">▸</span> ` : ''}${farge ? `<span class="prikk" style="background:${farge}"></span> ` : ''}${esc(navn)}</td>
       ${arr.map((v, m) => celle(v, k, m, kls)).join('')}
       ${celle(arr.reduce((a, b) => a + b, 0), k, -1, kls + ' sumkol')}<td class="tall demp">${n0(arr.reduce((a, b) => a + b, 0) / n)}</td></tr>`;
     const gruppeRader = (g) => {
       const apen = S.apneGrupper.has(g);
       const under = kat.filter((k) => gruppeAv(k.kode) === g);
-      return rad(katNavn(g), r.gruppe[g], 'g' + g, '', 'gruppe' + (apen ? ' apen' : '')) +
-        (apen ? under.map((k) => rad(k.kode === g ? katNavn(g) + ' (generelt)' : katNavn(k.kode), r.kat[k.kode] || new Array(12).fill(0), k.kode, '', 'under')).join('') : '');
+      return rad(katNavn(g), r.gruppe[g], 'g' + g, '', 'gruppe' + (apen ? ' apen' : ''), GRUPPEFARGER[g]) +
+        (apen ? under.map((k) => rad(k.kode === g ? katNavn(g) + ' (generelt)' : katNavn(k.kode), r.kat[k.kode] || new Array(12).fill(0), k.kode, '', 'under', GRUPPEFARGER[g])).join('') : '');
     };
     return `<div class="info">Klikk på en hovedpost for å se underpostene, og på et tall for å se kvitteringene bak det. «Snitt» er per måned med registrert inntekt (${r.mndMedData} mnd).</div>
     <div class="kort"><div class="tabell-wrap regnskap-wrap"><table class="regnskap">

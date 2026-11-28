@@ -30,6 +30,6 @@ export const erHovedgruppe = (kode) => kode === gruppeAv(kode);
 export const UTGIFTSGRUPPER = [20, 30, 40, 50, 60, 70, 80, 90, 100, 110];
 
 export const GRUPPEFARGER = {
-  10: '#2f9e6b', 20: '#3b6fd8', 30: '#e0883a', 40: '#9b59b6', 50: '#16a2b8', 60: '#e6b422',
-  70: '#d9485f', 80: '#7cb342', 90: '#c2185b', 100: '#78909c', 110: '#1e8a7a',
+  10: '#1fa84a', 20: '#2f5fd0', 30: '#e8692e', 40: '#8e44ad', 50: '#0097a7', 60: '#f2b800',
+  70: '#d32f2f', 80: '#9ccc3c', 90: '#d81b60', 100: '#607d8b', 110: '#6d4c41',
 };
