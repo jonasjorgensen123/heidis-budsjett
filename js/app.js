@@ -292,23 +292,23 @@ const budsjett = {
         <h3>Budsjettposter <span class="fyll"></span><button class="knapp liten" data-handling="nyPost">＋ Legg til post</button></h3>
         <p class="demp liten">Koble en post til en kategori for å se hva du faktisk har brukt. ${mndGatt ? `Forventet hittil i år er ${mndGatt} av 12 måneder.` : ''}</p>
         <div class="tabell-wrap"><table class="budsjett-tabell">
-          <thead><tr><th title="Flytt">Flytt</th><th>Post</th><th>Kategori</th><th class="tall">Per år</th><th class="tall">Per mnd</th><th class="tall">Brukt ${S.aar}</th><th style="width:160px"></th><th></th></tr></thead>
+          <thead><tr><th title="Flytt">Flytt</th><th>Post</th><th class="tall">Per år</th><th class="tall">Per mnd</th><th class="tall">Brukt ${S.aar}</th><th style="width:70px"></th><th>Kategori</th><th></th></tr></thead>
           <tbody>${b.poster.map((p, i) => {
             const f = faktisk(p);
             const forventet = (+p.belop || 0) * mndGatt / 12;
             const andel = p.belop ? (f || 0) / p.belop : 0;
             return `<tr data-i="${i}" class="flyttbar">
               <td class="flytt"><span class="grep" draggable="true" title="Dra for å flytte">⠿</span><button class="pilknapp" data-handling="flyttPost" data-i="${i}" data-til="-1" title="Flytt opp" ${i === 0 ? 'disabled' : ''}>▲</button><button class="pilknapp" data-handling="flyttPost" data-i="${i}" data-til="1" title="Flytt ned" ${i === b.poster.length - 1 ? 'disabled' : ''}>▼</button></td>
-              <td><input data-felt="navn" value="${esc(p.navn)}" style="width:220px"></td>
-              <td><select data-felt="kat" style="width:300px"><option value="">(ingen)</option>${katValg(kat.filter((k) => !erInntekt(k.kode)), p.kat ?? '')}</select></td>
-              <td><input class="tall" data-felt="belop" inputmode="decimal" value="${fmt2.format(+p.belop || 0)}" style="width:120px"></td>
+              <td><input data-felt="navn" value="${esc(p.navn)}" style="width:190px"></td>
+              <td><input class="tall" data-felt="belop" inputmode="decimal" value="${fmt2.format(+p.belop || 0)}" style="width:115px"></td>
               <td class="tall">${n0((+p.belop || 0) / 12)}</td>
               <td class="tall ${f != null && f > forventet * 1.05 && f > 0 ? 'minus' : ''}">${f == null ? '<span class="demp">–</span>' : n0(f)}</td>
               <td>${f == null ? '' : `<div class="linje ${andel > 1 ? 'over' : ''}" title="${pst(andel)} av årsbudsjettet"><span style="width:${Math.min(100, andel * 100)}%"></span></div>`}</td>
+              <td><select data-felt="kat" style="width:205px"><option value="">(ingen)</option>${katValg(kat.filter((k) => !erInntekt(k.kode)), p.kat ?? '')}</select></td>
               <td><button class="ikonknapp" data-handling="slettPost" data-i="${i}" title="Fjern post">🗑</button></td></tr>`;
           }).join('')}
-          <tr class="sum"><td></td><td>Sum</td><td></td><td class="tall">${n0(sum)}</td><td class="tall">${n0(sum / 12)}</td>
-            <td class="tall">${n0(b.poster.reduce((s, p) => s + (faktisk(p) || 0), 0))}</td><td></td><td></td></tr>
+          <tr class="sum"><td></td><td>Sum</td><td class="tall">${n0(sum)}</td><td class="tall">${n0(sum / 12)}</td>
+            <td class="tall">${n0(b.poster.reduce((s, p) => s + (faktisk(p) || 0), 0))}</td><td></td><td></td><td></td></tr>
           </tbody></table></div>
         <label style="margin-top:1rem">Notat <textarea data-bfelt="notat" rows="2">${esc(b.notat || '')}</textarea></label>
       </div>
