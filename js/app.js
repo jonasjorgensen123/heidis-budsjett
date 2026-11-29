@@ -53,12 +53,18 @@ async function lagre(aar, endre, stille = true) {
 }
 
 // ---------- Navigasjon ----------
+const KORT = { oversikt: 'Oversikt', posteringer: 'Kvitteringer' };
 const SIDER = [
   ['oversikt', '🏠', 'Oversikt'], ['posteringer', '🧾', 'Kvitteringer'], ['regnskap', '📅', 'Regnskap'],
   ['budsjett', '🎯', 'Budsjett'], ['lonnbalanse', '💵', 'Lønn og balanse'], ['analyse', '📊', 'Analyse'], ['formue', '🏦', 'Formue og lån'], ['innstillinger', '⚙️', 'Innstillinger'],
 ];
 function tegnNav() {
-  $('#nav').innerHTML = SIDER.map(([id, ik, navn]) => `<a href="#${id}" data-side="${id}" class="${S.side === id ? 'aktiv' : ''}"><span class="ik">${ik}</span><span>${navn}</span></a>`).join('');
+  const lenke = ([id, ik, navn]) => `<a href="#${id}" data-side="${id}" class="${S.side === id ? 'aktiv' : ''}"><span class="ik">${ik}</span><span class="lang-navn">${navn}</span><span class="kort-navn">${KORT[id] || navn}</span></a>`;
+  const ekstra = SIDER.slice(4);
+  $('#nav').innerHTML = SIDER.map(lenke).join('') +
+    `<button type="button" class="mer-knapp ${ekstra.some((x) => x[0] === S.side) ? 'aktiv' : ''}" data-mer><span class="ik">☰</span><span>Mer</span></button>` +
+    `<div class="mer-liste">${ekstra.map(([id, ik, navn]) => `<a href="#${id}" class="${S.side === id ? 'aktiv' : ''}"><span class="ik">${ik}</span> ${navn}</a>`).join('')}</div>`;
+  $('#nav').classList.remove('vis-mer');
   const sel = $('#aarValg');
   sel.innerHTML = alleAar().slice().reverse().map((a) => `<option value="${a}" ${a === S.aar ? 'selected' : ''}>${a}</option>`).join('');
 }
@@ -635,6 +641,8 @@ const innstillinger = {
 
 // ---------- Handlinger (klikk) ----------
 document.addEventListener('click', async (e) => {
+  if (e.target.closest('[data-mer]')) { $('#nav').classList.toggle('vis-mer'); return; }
+  if (!e.target.closest('.mer-liste')) $('#nav')?.classList.remove('vis-mer');
   const post = e.target.closest('[data-post]');
   if (post) { $('#dlgListe').open && $('#dlgListe').close(); apnePost(post.dataset.post, +post.dataset.aar); return; }
   if (e.target.closest('[data-filter-mangler]')) { S.filterKat = 'mangler'; return; }
