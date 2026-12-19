@@ -21,7 +21,7 @@ const nyId = () => Date.now().toString(36) + Math.random().toString(36).slice(2,
 function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); }
 
 // ---------- Tilstand ----------
-const S = { aar: new Date().getFullYear(), side: 'oversikt', apneGrupper: new Set(), sok: '', filterKat: '', filterMnd: '' };
+const S = { aar: new Date().getFullYear(), side: 'oversikt', lukkedeGrupper: new Set(), sok: '', filterKat: '', filterMnd: '' };
 const grafer = [];
 
 function kategorier() {
@@ -229,12 +229,15 @@ const regnskap = {
       ${arr.map((v, m) => celle(v, k, m, kls)).join('')}
       ${celle(arr.reduce((a, b) => a + b, 0), k, -1, kls + ' sumkol')}<td class="tall demp">${n0(arr.reduce((a, b) => a + b, 0) / n)}</td></tr>`;
     const gruppeRader = (g) => {
-      const apen = S.apneGrupper.has(g);
+      const apen = !S.lukkedeGrupper.has(g);
       const under = kat.filter((k) => gruppeAv(k.kode) === g);
       return rad(katNavn(g), r.gruppe[g], 'g' + g, '', 'gruppe' + (apen ? ' apen' : ''), GRUPPEFARGER[g]) +
         (apen ? under.map((k) => rad(k.kode === g ? katNavn(g) + ' (generelt)' : katNavn(k.kode), r.kat[k.kode] || new Array(12).fill(0), k.kode, '', 'under', GRUPPEFARGER[g])).join('') : '');
     };
-    return `<div class="info">Klikk på en hovedpost for å se underpostene, og på et tall for å se kvitteringene bak det. «Snitt» er per måned med registrert inntekt (${r.mndMedData} mnd).</div>
+    const alleGrupper = [10, ...UTGIFTSGRUPPER];
+    const alleApne = alleGrupper.every((g) => !S.lukkedeGrupper.has(g));
+    return `<div class="info">Klikk på en hovedpost for å lukke eller åpne underpostene, og på et tall for å se kvitteringene bak det. «Snitt» er per måned med registrert inntekt (${r.mndMedData} mnd).</div>
+    <div class="knapper" style="margin:0 0 .8rem"><button class="knapp liten" id="apneLukkAlle">${alleApne ? '▴ Lukk alle underposter' : '▾ Åpne alle underposter'}</button></div>
     <div class="kort"><div class="tabell-wrap regnskap-wrap"><table class="regnskap">
       <thead><tr><th></th>${MND3.map((m) => `<th class="tall">${m}</th>`).join('')}<th class="tall">Totalt</th><th class="tall">Snitt</th></tr></thead>
       <tbody>
@@ -251,8 +254,14 @@ const regnskap = {
   etter(d) {
     $$('tr.gruppe').forEach((tr) => tr.querySelector('td').addEventListener('click', () => {
       const g = +tr.dataset.gruppe.slice(1);
-      S.apneGrupper.has(g) ? S.apneGrupper.delete(g) : S.apneGrupper.add(g); tegn();
+      S.lukkedeGrupper.has(g) ? S.lukkedeGrupper.delete(g) : S.lukkedeGrupper.add(g); tegn();
     }));
+    $('#apneLukkAlle').addEventListener('click', () => {
+      const alle = [10, ...UTGIFTSGRUPPER];
+      if (alle.every((g) => !S.lukkedeGrupper.has(g))) alle.forEach((g) => S.lukkedeGrupper.add(g));
+      else S.lukkedeGrupper.clear();
+      tegn();
+    });
     $$('td.klikk').forEach((td) => td.addEventListener('click', () => {
       const k = td.dataset.k, m = +td.dataset.m;
       const passer = (t) => (k.startsWith('g') ? t.kat != null && gruppeAv(t.kat) === +k.slice(1) : t.kat === +k) && (m < 0 || +t.d.slice(5, 7) === m + 1);
