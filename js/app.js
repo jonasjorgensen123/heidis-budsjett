@@ -18,10 +18,10 @@ const MND3 = ['Jan', 'Feb', 'Mar', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Ok
 const idag = () => new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD lokal tid
 const tolkTall = (s) => { const v = parseFloat(String(s).replace(/\s/g, '').replace(/kr/i, '').replace(',', '.')); return isNaN(v) ? 0 : v; };
 const nyId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); }
+function toast(t, ms = 2600) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), ms); }
 
 // ---------- Tilstand ----------
-const S = { aar: new Date().getFullYear(), side: 'oversikt', lukkedeGrupper: new Set(), sok: '', filterKat: '', filterMnd: '' };
+const S = { aar: new Date().getFullYear(), mnd: new Date().getMonth(), side: 'oversikt', lukkedeGrupper: new Set(), sok: '', filterKat: '', filterMnd: '' };
 const grafer = [];
 
 function kategorier() {
@@ -53,10 +53,10 @@ async function lagre(aar, endre, stille = true) {
 }
 
 // ---------- Navigasjon ----------
-const KORT = { oversikt: 'Oversikt', posteringer: 'Kvitteringer' };
+const KORT = { oversikt: 'Oversikt', posteringer: 'Kvitteringer', maaned: 'Måned' };
 const SIDER = [
   ['oversikt', '🏠', 'Oversikt'], ['posteringer', '🧾', 'Kvitteringer'], ['regnskap', '📅', 'Regnskap'],
-  ['budsjett', '🎯', 'Budsjett'], ['lonnbalanse', '💵', 'Lønn og balanse'], ['analyse', '📊', 'Analyse'], ['formue', '🏦', 'Formue og lån'], ['innstillinger', '⚙️', 'Innstillinger'],
+  ['maaned', '🗓️', 'Månedsbudsjett'], ['budsjett', '🎯', 'Budsjett'], ['lonnbalanse', '💵', 'Lønn og balanse'], ['analyse', '📊', 'Analyse'], ['formue', '🏦', 'Formue og lån'], ['innstillinger', '⚙️', 'Innstillinger'],
 ];
 function tegnNav() {
   const lenke = ([id, ik, navn]) => `<a href="#${id}" data-side="${id}" class="${S.side === id ? 'aktiv' : ''}"><span class="ik">${ik}</span><span class="lang-navn">${navn}</span><span class="kort-navn">${KORT[id] || navn}</span></a>`;
@@ -82,7 +82,7 @@ function tegn() {
   $('#sidetittel').textContent = SIDER.find((s) => s[0] === S.side)[2];
   const d = aarData(S.aar);
   const r = B.regnskap(d.transaksjoner);
-  const side = { oversikt, posteringer, regnskap, budsjett, lonnbalanse, analyse, formue, innstillinger }[S.side];
+  const side = { oversikt, posteringer, regnskap, maaned, budsjett, lonnbalanse, analyse, formue, innstillinger }[S.side];
   $('#side').innerHTML = side.html(d, r);
   side.etter?.(d, r);
 }
@@ -278,6 +278,76 @@ function visListe(tittel, liste) {
   $('#dlgListe').showModal();
 }
 
+// ---------- Månedsbudsjett ----------
+// Budsjettet per måned er 1/12 av årsbudsjettet for hver post. Forbruket hentes rett fra kvitteringene,
+// så siden er alltid oppdatert: den tegnes på nytt hver gang en kvittering lagres, endres eller slettes.
+const maaned = {
+  html(d, r) {
+    if (!d.budsjett) return budsjett.html(d, r);
+    const m = S.mnd;
+    const mb = B.maanedsbudsjett(d.budsjett, r, m);
+    const naa = new Date();
+    const erNaa = S.aar === naa.getFullYear() && m === naa.getMonth();
+    const synlige = mb.poster.filter((p) => p.kat != null && (p.budsjett > 0 || p.brukt));
+    const rad = (p) => {
+      const over = p.igjen < -0.5;
+      const andel = p.budsjett ? p.brukt / p.budsjett : p.brukt > 0 ? 1 : 0;
+      return `<div class="mb-post" data-k="${p.kat}" role="button" tabindex="0" title="Se kvitteringene">
+        <div class="mb-topp">
+          <span class="mb-navn"><span class="prikk" style="background:${GRUPPEFARGER[gruppeAv(p.kat)]}"></span> ${esc(p.navn)}</span>
+          <span class="mb-igjen ${over ? 'minus' : ''}">${over ? 'Over med ' + kr(-p.igjen) : 'Igjen ' + kr(p.igjen)}</span>
+        </div>
+        <div class="linje mb-linje ${over ? 'over' : ''}"><span style="width:${Math.min(100, Math.max(0, andel * 100))}%"></span></div>
+        <div class="mb-detalj">Brukt <b>${kr(p.brukt)}</b> av ${kr(p.budsjett)}
+          <span class="mb-hittil">· Hittil i år: ${kr(p.bruktHittil)} av ${kr(p.budsjettHittil)}</span></div>
+      </div>`;
+    };
+    return `
+      <div class="mb-velger">
+        <button class="knapp" id="mndForrige" aria-label="Forrige måned">‹<span class="mb-tekst"> Forrige</span></button>
+        <h3 class="mb-tittel">${MND[m][0].toUpperCase() + MND[m].slice(1)} ${S.aar}${erNaa ? ' <span class="mb-naa">denne måneden</span>' : ''}</h3>
+        <button class="knapp" id="mndNeste" aria-label="Neste måned"><span class="mb-tekst">Neste </span>›</button>
+      </div>
+      ${!erNaa ? '<div class="knapper" style="margin:-.4rem 0 1rem;justify-content:center"><button class="knapp liten" id="mndIdag">Gå til denne måneden</button></div>' : ''}
+      <div class="grid g3 mb mb-sum">
+        ${nokkel('Budsjett denne måneden', kr(mb.budsjett))}
+        ${nokkel('Brukt', kr(mb.brukt))}
+        ${nokkel(mb.igjen < -0.5 ? 'Over budsjett' : 'Igjen å bruke', `<span class="${mb.igjen < -0.5 ? 'minus' : 'pluss'}">${kr(Math.abs(mb.igjen))}</span>`)}
+      </div>
+      <div class="kort">
+        <h3>Budsjettposter</h3>
+        <p class="demp liten">Trykk på en post for å se kvitteringene. Tallene oppdateres med en gang du legger inn en kvittering.</p>
+        ${synlige.map(rad).join('') || '<p>Ingen budsjettposter er koblet til en kategori ennå. Det gjør du på siden «Budsjett».</p>'}
+      </div>
+      ${mb.utenfor > 0.5 ? `<div class="kort mb-post" data-k="utenfor" role="button" tabindex="0">
+        <div class="mb-topp"><span class="mb-navn">Annet forbruk (ikke i budsjettet)</span><span class="mb-igjen">${kr(mb.utenfor)}</span></div>
+        <div class="mb-detalj">Kvitteringer i kategorier som ingen budsjettpost er koblet til. Trykk for å se dem.</div></div>` : ''}
+      ${mb.utenKategori.length ? `<p class="demp liten">Ikke med her fordi de mangler kategori på «Budsjett»-siden: ${mb.utenKategori.map((p) => esc(p.navn)).join(', ')}.</p>` : ''}`;
+  },
+  etter(d) {
+    const flytt = (steg) => {
+      let m = S.mnd + steg, a = S.aar;
+      if (m < 0) { m = 11; a--; } else if (m > 11) { m = 0; a++; }
+      S.mnd = m; S.aar = a; tegn();
+    };
+    $('#mndForrige')?.addEventListener('click', () => flytt(-1));
+    $('#mndNeste')?.addEventListener('click', () => flytt(1));
+    $('#mndIdag')?.addEventListener('click', () => { const n = new Date(); S.aar = n.getFullYear(); S.mnd = n.getMonth(); tegn(); });
+    if (!d.budsjett) return;
+    const dekket = new Set(d.budsjett.poster.filter((p) => p.kat != null).map((p) => p.kat));
+    $$('.mb-post').forEach((el) => {
+      const vis = () => {
+        const k = el.dataset.k;
+        const passer = (t) => +t.d.slice(5, 7) === S.mnd + 1 && (k === 'utenfor' ? t.kat >= 20 && !dekket.has(t.kat) : t.kat === +k);
+        const liste = d.transaksjoner.filter(passer).sort((a, b) => a.d.localeCompare(b.d));
+        visListe(`${k === 'utenfor' ? 'Annet forbruk' : katNavn(+k)} · ${MND[S.mnd]} ${S.aar}`, liste);
+      };
+      el.addEventListener('click', vis);
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); vis(); } });
+    });
+  },
+};
+
 // ---------- Budsjett ----------
 const budsjett = {
   html(d, r) {
@@ -295,11 +365,8 @@ const budsjett = {
     const sum = B.budsjettSum(b);
     const kat = kategorier();
     // Faktisk per budsjettpost: kategorier som deles mellom flere poster fordeles etter budsjettbeløp
-    const delt = {};
-    for (const p of b.poster) if (p.kat != null) delt[p.kat] = (delt[p.kat] || 0) + (+p.belop || 0);
-    const antall = {};
-    for (const p of b.poster) if (p.kat != null) antall[p.kat] = (antall[p.kat] || 0) + 1;
-    const faktisk = (p) => (p.kat == null ? null : r.K(p.kat) * (delt[p.kat] ? (+p.belop || 0) / delt[p.kat] : 1 / antall[p.kat]));
+    const andel = B.postAndel(b);
+    const faktisk = (p) => (p.kat == null ? null : r.K(p.kat) * andel(p));
     return `
       <div class="grid g3 mb">
         ${nokkel('Budsjetterte utgifter', kr(sum), `${kr(sum / 12)} i måneden`)}
@@ -937,8 +1004,14 @@ async function lagrePost(ny) {
     if (i >= 0) d.transaksjoner[i] = t; else d.transaksjoner.push(t);
     d.transaksjoner.sort((a, b) => a.d.localeCompare(b.d));
   });
-  toast(`Lagret: ${t.tekst || katNavn(kat)} ${kr2(belop)}`);
+  // Vis hva som er igjen av månedsbudsjettet for denne posten
+  const mnd = +dato.slice(5, 7) - 1;
+  const bud = aarData(aar).budsjett;
+  const post = !inn && bud ? B.maanedsbudsjett(bud, B.regnskap(aarData(aar).transaksjoner), mnd).poster.find((p) => p.kat === kat) : null;
+  if (post) toast(`Lagret. ${post.navn} i ${MND[mnd]}: ${post.igjen < -0.5 ? 'over med ' + kr(-post.igjen) : kr(post.igjen) + ' igjen'}`, 5000);
+  else toast(`Lagret: ${t.tekst || katNavn(kat)} ${kr2(belop)}`);
   if (aar !== S.aar) S.aar = aar;
+  S.mnd = mnd;
   tegn();
   if (ny) { const dato0 = $('#pDato').value; apnePost(); $('#pDato').value = dato0; }
   else $('#dlgPost').close();

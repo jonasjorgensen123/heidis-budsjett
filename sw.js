@@ -1,5 +1,5 @@
 // Enkel «nettverk først»-cache, så appen åpner seg selv uten nett.
-const C = 'hb-v2';
+const C = 'hb-v3';
 self.addEventListener('install', (e) => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((n) => n !== C).map((n) => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

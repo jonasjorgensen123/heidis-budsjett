@@ -305,3 +305,30 @@ main { max-width: none; padding: 1rem 1.1rem; }
   nav a, .mer-knapp { font-size: .68rem; letter-spacing: -.01em; }
   .kort-navn { text-overflow: clip; }
 }
+
+/* Månedsbudsjett */
+.mb-velger { display: flex; align-items: center; justify-content: space-between; gap: .8rem; margin-bottom: 1rem; }
+.mb-velger .knapp { font-weight: 700; font-size: 1.05rem; padding: .6em 1.1em; }
+.mb-tittel { margin: 0; font-size: 1.5rem; text-align: center; }
+.mb-naa { display: block; font-size: .95rem; font-weight: 600; color: var(--demp); }
+.mb-post { padding: .9rem .6rem; border-radius: 10px; cursor: pointer; }
+.mb-post:hover, .mb-post:focus-visible { background: var(--hoved-lys); outline: none; }
+.kort > .mb-post + .mb-post { border-top: 1px solid var(--linje); border-radius: 0; }
+.mb-topp { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.mb-navn { font-size: 1.15rem; font-weight: 700; color: var(--tekst); }
+.mb-igjen { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mb-linje { height: 16px; margin: .45rem 0 .35rem; }
+.mb-detalj { color: var(--tekst); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.mb-hittil { color: var(--demp); }
+@media (max-width: 760px) {
+  .mb-velger .knapp { padding: .5em .7em; font-size: .95rem; }
+  .mb-tittel { font-size: 1.2rem; }
+  .mb-hittil { display: block; }
+}
+@media (max-width: 760px) {
+  .mb-tekst { display: none; }
+  .mb-velger .knapp { font-size: 1.4rem; padding: .3em .8em; }
+  .mb-sum { gap: .5rem; }
+  .mb-sum .nokkel { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; padding: .7rem 1rem; }
+  .mb-sum .nokkel .under { display: none; }
+}
