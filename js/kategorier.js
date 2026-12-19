@@ -2,7 +2,7 @@
 // Kode 10–19 er inntekter, 20–119 er utgifter. Hovedgruppen er tieren (20, 30 …).
 export const STANDARD_KATEGORIER = [
   [10, 'Inntekt'], [11, 'Inntekt Person 1'], [12, 'Inntekt Person 2'], [13, 'Barnetrygd / kontantstøtte'],
-  [14, 'Renter / avkastning'], [15, 'Skatt til gode / rest'], [16, 'Gaver'], [17, 'Stipend / lån Lånekassen'], [19, 'Annen inntekt'],
+  [14, 'Renter / avkastning'], [15, 'Skatt til gode / rest'], [16, 'Gaver'], [17, 'Stipend / lån Lånekassen'], [19, 'Annen inntekt'], [19.1, 'Tilbakebetaling fra utlegg'],
   [20, 'Hjem'], [21, 'Renter på huslån'], [22, 'Husleie'], [23, 'Strøm / energi'], [24, 'Reparasjoner og oppussing'],
   [25, 'Forsikring (innbo m.m.)'], [26, 'Møbler / inventar'], [27, 'TV, DVD spiller, Xbox, PS'], [29, 'Annen kostnad hjem'],
   [30, 'Daglig liv'], [31, 'Dagligvarer'], [32, 'Klær og sko'], [34, 'Andre dagligvarer'], [35, 'Husholdningsartikler, hvitevarer'],
