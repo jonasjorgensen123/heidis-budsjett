@@ -215,3 +215,35 @@ export function lonn(l = {}) {
 export function budsjettSum(b = {}) {
   return (b.poster || []).reduce((s, p) => s + (+p.belop || 0), 0);
 }
+
+/** Hvor stor del av en kategori som tilhører hver budsjettpost.
+ *  Deler flere poster samme kategori, fordeles forbruket etter budsjettbeløpet. */
+export function postAndel(b = {}) {
+  const delt = {}, antall = {};
+  for (const p of b.poster || []) if (p.kat != null) {
+    delt[p.kat] = (delt[p.kat] || 0) + (+p.belop || 0);
+    antall[p.kat] = (antall[p.kat] || 0) + 1;
+  }
+  return (p) => (p.kat == null ? 0 : delt[p.kat] ? (+p.belop || 0) / delt[p.kat] : 1 / antall[p.kat]);
+}
+
+/** Månedsbudsjett: per budsjettpost for måned m (0–11) — budsjett (1/12 av året), brukt, igjen,
+ *  pluss hittil i år. Forbruk i utgiftskategorier som ingen post dekker samles i «utenfor». */
+export function maanedsbudsjett(b = {}, r, m) {
+  const andel = postAndel(b);
+  const dekket = new Set((b.poster || []).filter((p) => p.kat != null).map((p) => p.kat));
+  const poster = (b.poster || []).map((p, i) => {
+    const prMnd = (+p.belop || 0) / 12;
+    const a = andel(p), arr = p.kat == null ? null : r.kat[p.kat] || new Array(12).fill(0);
+    const brukt = arr ? arr[m] * a : null;
+    const bruktHittil = arr ? arr.slice(0, m + 1).reduce((s, v) => s + v, 0) * a : null;
+    return { i, navn: p.navn, kat: p.kat ?? null, budsjett: prMnd, brukt, igjen: brukt == null ? null : prMnd - brukt,
+      budsjettHittil: prMnd * (m + 1), bruktHittil };
+  });
+  const fulgt = poster.filter((p) => p.kat != null);
+  const sum = (l, f) => l.reduce((s, p) => s + (p[f] || 0), 0);
+  let utenfor = 0;
+  for (const [k, arr] of Object.entries(r.kat)) if (+k >= 20 && !dekket.has(+k)) utenfor += arr[m];
+  return { poster, budsjett: sum(fulgt, 'budsjett'), brukt: sum(fulgt, 'brukt'), igjen: sum(fulgt, 'budsjett') - sum(fulgt, 'brukt'),
+    utenfor, utenKategori: poster.filter((p) => p.kat == null && p.budsjett > 0) };
+}
