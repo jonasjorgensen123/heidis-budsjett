@@ -26,7 +26,10 @@ const grafer = [];
 
 function kategorier() {
   const o = L.hent().oppsett;
-  return o?.kategorier?.length ? o.kategorier : STANDARD_KATEGORIER;
+  if (!o?.kategorier?.length) return STANDARD_KATEGORIER;
+  // Nye standardkategorier (f.eks. 19.1) kommer med selv om listen er lagret tidligere
+  const mangler = STANDARD_KATEGORIER.filter((s) => !o.kategorier.some((k) => k.kode === s.kode));
+  return mangler.length ? [...o.kategorier, ...mangler].sort((x, y) => x.kode - y.kode) : o.kategorier;
 }
 const katNavnRen = (k) => kategorier().find((x) => x.kode === k)?.navn ?? (k == null ? 'Mangler kategori' : 'Kategori ' + k);
 const katNavn = (k) => (k == null ? 'Mangler kategori' : `${k} ${katNavnRen(k)}`);
@@ -698,7 +701,7 @@ const innstillinger = {
         <div class="tabell-wrap"><table><thead><tr><th style="width:80px">Kode</th><th>Navn</th></tr></thead><tbody>
         ${kat.map((k, i) => `<tr><td class="${erHovedgruppe(k.kode) ? '' : 'demp'}">${k.kode}</td><td><input data-katnavn="${i}" value="${esc(k.navn)}" style="margin:0;${erHovedgruppe(k.kode) ? 'font-weight:600' : ''}"></td></tr>`).join('')}
         </tbody></table></div>
-        <div class="knapper"><input id="nyKode" placeholder="Ny kode, f.eks. 37" inputmode="numeric" style="width:180px;margin:0"><input id="nyKatNavn" placeholder="Navn" style="width:220px;margin:0"><button class="knapp" data-handling="nyKategori">Legg til kategori</button></div>
+        <div class="knapper"><input id="nyKode" placeholder="Ny kode, f.eks. 37 eller 19.2" inputmode="decimal" style="width:180px;margin:0"><input id="nyKatNavn" placeholder="Navn" style="width:220px;margin:0"><button class="knapp" data-handling="nyKategori">Legg til kategori</button></div>
       </div>
       <div class="kort"><h3>Konto</h3>
         <p>${L.demoModus ? 'Demo-modus (ingen sky-lagring).' : 'Innlogget som <b>' + esc(S.bruker?.email || '') + '</b>.'} Du forblir innlogget på denne enheten til du logger ut.</p>
@@ -780,7 +783,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'lastNed') lastNedBackup();
   if (a === 'excel') eksporterExcel();
   if (a === 'nyKategori') {
-    const kode = parseInt($('#nyKode').value, 10), navn = $('#nyKatNavn').value.trim();
+    const kode = Math.round(tolkTall($('#nyKode').value) * 100) / 100, navn = $('#nyKatNavn').value.trim();
     if (!(kode >= 10 && kode <= 119) || !navn) return alert('Skriv inn en kode mellom 10 og 119 og et navn.');
     if (kategorier().some((k) => k.kode === kode)) return alert('Koden finnes allerede.');
     const kat = [...kategorier(), { kode, navn }].sort((x, y) => x.kode - y.kode);
