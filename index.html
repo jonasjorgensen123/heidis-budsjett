@@ -102,6 +102,15 @@
     <div class="knapper"><span class="fyll"></span><button class="knapp" type="button" onclick="this.closest('dialog').close()">Lukk</button></div>
   </dialog>
 
+  <!-- Beskjed som vises hver gang appen åpnes -->
+  <dialog id="dlgBeskjed" class="dialog beskjed" aria-labelledby="beskjedTekst">
+    <form method="dialog">
+      <button class="beskjed-kryss" aria-label="Lukk">✕</button>
+      <p id="beskjedTekst">Fra 2027 tar vi 100kr mnd.</p>
+      <button class="knapp hoved stor" autofocus>OK</button>
+    </form>
+  </dialog>
+
   <div id="toast" class="toast" hidden></div>
 </body>
 </html>

@@ -1093,7 +1093,7 @@ $('#aarForrige').onclick = () => { S.aar--; tegn(); };
 $('#aarNeste').onclick = () => { S.aar++; tegn(); };
 window.addEventListener('hashchange', gaaTil);
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$('#app').hidden && !$('#dlgPost').open) { e.preventDefault(); apnePost(); }
+  if (e.key === 'n' && !e.ctrlKey && !e.metaKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !$('#app').hidden && !$('#dlgPost').open && !$('#dlgBeskjed').open) { e.preventDefault(); apnePost(); }
 });
 
 $('#loginSkjema').addEventListener('submit', async (e) => {
@@ -1125,8 +1125,10 @@ L.start(
     S.bruker = bruker;
     $('#laster').hidden = true; $('#login').hidden = true; $('#app').hidden = false;
     gaaTil();
+    if (!$('#dlgBeskjed').open) $('#dlgBeskjed').showModal();
   },
   () => {
+    $('#dlgBeskjed').close();
     $('#laster').hidden = true; $('#app').hidden = true; $('#login').hidden = false;
     $('#demoTekst').hidden = !L.demoModus;
   },
