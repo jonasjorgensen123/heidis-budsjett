@@ -82,6 +82,19 @@
     </form>
   </dialog>
 
+  <!-- Varsel: kvitteringen kan være ført fra før -->
+  <dialog id="dlgDobbelt" class="dialog dobbelt" role="alertdialog" aria-labelledby="dobbeltTittel" aria-describedby="dobbeltInnhold">
+    <form method="dialog">
+      <h3 id="dobbeltTittel" tabindex="-1" autofocus></h3>
+      <div id="dobbeltInnhold"></div>
+      <p class="dobbelt-sporsmal">Vil du lagre den likevel?</p>
+      <div class="dobbelt-knapper">
+        <button class="knapp hoved" value="ikke">Nei, ikke lagre</button>
+        <button class="knapp" value="lagre">Ja, lagre likevel</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Liste over kvitteringer (fra Regnskap-celle) -->
   <dialog id="dlgListe" class="dialog bred">
     <h3 id="listeTittel"></h3>

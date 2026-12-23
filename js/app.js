@@ -1,5 +1,6 @@
 import * as L from './lagring.js';
 import * as B from './beregn.js';
+import { kompakt, likhet, finnDobbelt } from './dobbelt.js';
 import { STANDARD_KATEGORIER, gruppeAv, erInntekt, erHovedgruppe, UTGIFTSGRUPPER, GRUPPEFARGER } from './kategorier.js';
 
 // ---------- Hjelpere ----------
@@ -823,19 +824,6 @@ async function eksporterExcel() {
 // ---------- Ny / endre kvittering ----------
 let redigerer = null; // { id, aar }
 // ---------- Rydd i forslag (like tekster) ----------
-// «AAP- Arbeidsavklaringspenger» og «aap arbeidsavklaringspenger» blir samme nøkkel
-function kompakt(s) { return (s || '').toLowerCase().replace(/&/g, 'og').replace(/[^0-9a-zæøåäöéü]+/g, ''); }
-function likhet(a, b) {
-  const m = a.length, n = b.length, L0 = Math.max(m, n);
-  if (!L0 || Math.abs(m - n) > L0 * 0.15) return 0;
-  let forrige = Array.from({ length: n + 1 }, (_, j) => j);
-  for (let i = 1; i <= m; i++) {
-    const rad = [i];
-    for (let j = 1; j <= n; j++) rad[j] = Math.min(forrige[j] + 1, rad[j - 1] + 1, forrige[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    forrige = rad;
-  }
-  return 1 - forrige[n] / L0;
-}
 function tekstTelling() {
   const cnt = new Map();
   for (const d of Object.values(L.hent().aar)) for (const t of d.transaksjoner || []) { const k = String(t.tekst ?? '').trim(); if (k) cnt.set(k, (cnt.get(k) || 0) + 1); }
@@ -941,6 +929,7 @@ function tekstForslag() {
 }
 let forslag = new Map();
 function apnePost(id = null, aar = S.aar) {
+  lagrer = false;
   forslag = tekstForslag();
   lukkKombo();
   redigerer = id ? { id, aar } : null;
@@ -1012,7 +1001,38 @@ $('#pTekst').addEventListener('input', () => {
   oppdaterKatValg(inn, f.kat);
   $('#pHint').textContent = `Kategori foreslått ut fra tidligere: ${katNavn(f.kat)}`;
 });
+// ---------- Varsel om dobbeltført kvittering ----------
+const langDato = (d) => `${+d.slice(8, 10)}. ${MND[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+function dobbeltKort(t, etikett, forklaring = '') {
+  return `<div class="dobbelt-kort"><div class="dobbelt-etikett">${etikett}</div>
+    <div class="dobbelt-linje"><span>${esc(t.tekst)}</span><span class="dobbelt-belop">${kr2(Math.abs((t.ut || 0) - (t.inn || 0)))}</span></div>
+    <div>${langDato(t.d)}</div><div>${esc(katNavn(t.kat))}</div>${t.notat ? `<div>Notat: ${esc(t.notat)}</div>` : ''}
+    ${forklaring ? `<div class="dobbelt-hvorfor">${forklaring}</div>` : ''}</div>`;
+}
+function hvorfor(x) {
+  if (x.sikker) return 'Samme dato, samme beløp og samme navn.';
+  if (x.sammeNavn) return `Samme beløp og navn. Bare ${x.dager} dag${x.dager > 1 ? 'er' : ''} imellom.`;
+  return 'Samme dato og samme beløp, men et annet navn.';
+}
+/** Viser varselet og venter på svar: 'lagre', 'ikke' eller 'tilbake' (Esc) */
+function sporOmDobbelt(t, treff) {
+  const dlg = $('#dlgDobbelt');
+  $('#dobbeltTittel').textContent = treff[0].sikker ? 'Denne er allerede ført' : 'Denne kan være ført fra før';
+  $('#dobbeltInnhold').innerHTML = dobbeltKort(t, 'Du skriver nå') +
+    treff.slice(0, 3).map((x) => dobbeltKort(x.t, 'Ført fra før', hvorfor(x))).join('') +
+    (treff.length > 3 ? `<p>Og ${treff.length - 3} til som ligner.</p>` : '');
+  dlg.returnValue = '';
+  dlg.showModal();
+  dlg.scrollTop = 0;
+  return new Promise((ok) => dlg.addEventListener('close', () => ok(dlg.returnValue || 'tilbake'), { once: true }));
+}
+let lagrer = false; // hindrer at et dobbeltklikk på «Lagre» fører kvitteringen to ganger
 async function lagrePost(ny) {
+  if (lagrer) return;
+  lagrer = true;
+  try { await lagrePostNaa(ny); } finally { lagrer = false; }
+}
+async function lagrePostNaa(ny) {
   const skjema = $('#postSkjema');
   if (!skjema.reportValidity()) return;
   const belop = tolkTall($('#pBelop').value);
@@ -1023,6 +1043,19 @@ async function lagrePost(ny) {
   const gammel = redigerer ? aarData(redigerer.aar).transaksjoner.find((x) => x.id === redigerer.id) : null;
   const t = { id: gammel?.id || nyId(), d: dato, tekst: $('#pTekst').value.trim(), kat, [inn ? 'inn' : 'ut']: Math.abs(belop) };
   const notat = $('#pNotat').value.trim(); if (notat) t.notat = notat;
+  // Ved endring varsles det bare hvis dato, beløp eller navn er endret
+  const uendret = gammel && gammel.d === t.d && String(gammel.tekst ?? '').trim() === t.tekst &&
+    Math.abs(((gammel.ut || 0) - (gammel.inn || 0)) - ((t.ut || 0) - (t.inn || 0))) < 0.005;
+  const treff = uendret ? [] : finnDobbelt(t, [aar - 1, aar, aar + 1].flatMap((a) => L.hent().aar[a]?.transaksjoner || []));
+  if (treff.length) {
+    const svar = await sporOmDobbelt(t, treff);
+    if (svar === 'tilbake') return;
+    if (svar === 'ikke') {
+      if (ny) { apnePost(); $('#pDato').value = dato; } else $('#dlgPost').close();
+      toast(gammel ? 'Endringen ble ikke lagret' : 'Ikke lagret');
+      return;
+    }
+  }
   if (redigerer && redigerer.aar !== aar) await lagre(redigerer.aar, (d) => { d.transaksjoner = d.transaksjoner.filter((x) => x.id !== redigerer.id); });
   await lagre(aar, (d) => {
     const i = d.transaksjoner.findIndex((x) => x.id === t.id);
