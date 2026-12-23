@@ -631,6 +631,17 @@ const formue = {
 };
 
 // ---------- Innstillinger ----------
+const notatVisning = (rest) => (rest ? `→ notat: «${esc(rest)}»` : '');
+function valgtRyddNavn(gi) {
+  const valg = $(`input[name=rg${gi}]:checked`)?.value;
+  return valg === 'egen' ? $(`[data-egen="${gi}"]`).value.trim() : S.ryddGrupper[gi].varianter[+valg].tekst;
+}
+// Vis hva som havner i notatet med navnet som er valgt nå
+function oppdaterRyddNotat(gi) {
+  const gr = S.ryddGrupper[gi]; if (gr.type !== 'butikk') return;
+  const til = valgtRyddNavn(gi);
+  $$(`[data-rest="${gi}"]`).forEach((el, vi) => { el.innerHTML = notatVisning(restForNavn(gr, gr.varianter[vi], til)); });
+}
 function ryddKort() {
   const butikker = finnButikkGrupper();
   const dekket = new Map(); butikker.forEach((g2, i) => g2.varianter.forEach((x) => dekket.set(x.tekst, i)));
@@ -646,7 +657,7 @@ function ryddKort() {
       ${g.map((gr, gi) => `<div class="rydd-gruppe">
         <div class="rydd-tittel">${gr.type === 'butikk' ? `Samme butikk: <b>${esc(gr.navn[0].tekst)}</b>` : 'Samme tekst, skrevet forskjellig'}</div>
         ${gr.varianter.map((x, vi) => `<div class="rydd-rad">
-          <label class="rydd-navn">${gr.type === 'skriv' || gr.navn.some((n) => n.tekst === x.tekst) ? `<input type="radio" name="rg${gi}" value="${vi}" ${vi === 0 ? 'checked' : ''}>` : '<span class="rydd-tom"></span>'} <span>${esc(x.tekst)} <span class="demp">(${x.antall} stk)</span>${x.rest ? `<br><span class="rydd-rest">→ notat: «${esc(x.rest)}»</span>` : ''}</span></label>
+          <label class="rydd-navn"><input type="radio" name="rg${gi}" value="${vi}" ${vi === 0 ? 'checked' : ''}> <span>${esc(x.tekst)} <span class="demp">(${x.antall} stk)</span><span class="rydd-rest" data-rest="${gi}">${notatVisning(x.rest)}</span></span></label>
           <label class="rydd-med"><input type="checkbox" data-med="${gi}" value="${vi}" checked> Ta med</label></div>`).join('')}
         <div class="rydd-rad"><label class="rydd-navn"><input type="radio" name="rg${gi}" value="egen"> Eget navn: <input class="rydd-egen" data-egen="${gi}" placeholder="Skriv riktig navn" autocomplete="off"></label></div>
         <div class="knapper"><button class="knapp hoved" data-handling="slaaSammen" data-g="${gi}">Slå sammen</button><button class="knapp" data-handling="ikkeLike" data-g="${gi}">Ikke like</button></div>
@@ -695,7 +706,9 @@ const innstillinger = {
       </div>`;
   },
   etter() {
-    $$('[data-egen]').forEach((el) => el.addEventListener('focus', () => { $(`input[name=rg${el.dataset.egen}][value=egen]`).checked = true; }));
+    $$('[data-egen]').forEach((el) => el.addEventListener('focus', () => { $(`input[name=rg${el.dataset.egen}][value=egen]`).checked = true; oppdaterRyddNotat(+el.dataset.egen); }));
+    $$('[data-egen]').forEach((el) => el.addEventListener('input', () => oppdaterRyddNotat(+el.dataset.egen)));
+    $$('#rydd input[type=radio]').forEach((el) => el.addEventListener('change', () => oppdaterRyddNotat(+el.name.slice(2))));
     $('#ryddDetaljer')?.addEventListener('toggle', (e) => { S.ryddApen = e.target.open; });
     $$('[data-katnavn]').forEach((el) => el.addEventListener('change', async () => {
       const kat = kategorier().map((k) => ({ ...k })); kat[+el.dataset.katnavn].navn = el.value.trim() || kat[+el.dataset.katnavn].navn;
@@ -729,11 +742,13 @@ document.addEventListener('click', async (e) => {
     const gi = +h.dataset.g, gr = S.ryddGrupper[gi], v = gr.varianter;
     const valg = $(`input[name=rg${gi}]:checked`)?.value;
     const med = $$(`[data-med="${gi}"]:checked`).map((c) => v[+c.value].tekst);
-    const til = valg === 'egen' ? $(`[data-egen="${gi}"]`).value.trim() : v[+valg].tekst;
+    const til = valgtRyddNavn(gi);
     if (!til) { alert('Skriv inn det riktige navnet først.'); return; }
     if (med.length < (valg === 'egen' ? 1 : 2)) { alert('Velg minst to tekster å slå sammen.'); return; }
-    const antall = v.filter((x) => med.includes(x.tekst)).reduce((s2, x) => s2 + (x.tekst === til && !x.rest ? 0 : x.antall), 0);
-    if (!confirm(`Gi ${antall} kvitteringer navnet «${til}»?${gr.type === 'butikk' ? ' Det som stod etter butikknavnet flyttes til notatet.' : ''}`)) return;
+    const valgte = v.filter((x) => med.includes(x.tekst));
+    const tilNotat = (x) => (gr.type === 'butikk' ? restForNavn(gr, x, til) : '');
+    const antall = valgte.reduce((s2, x) => s2 + (x.tekst === til && !tilNotat(x) ? 0 : x.antall), 0);
+    if (!confirm(`Gi ${antall} kvitteringer navnet «${til}»?${valgte.some(tilNotat) ? ' Det som stod etter butikknavnet flyttes til notatet.' : ''}`)) return;
     S.ryddApen = true;
     if (gr.type === 'butikk') await slaaSammenButikk(gr, med, til); else await slaaSammen(med, til);
     toast('Slått sammen'); tegn();
@@ -879,8 +894,15 @@ function finnButikkGrupper() {
   }
   return ut.sort((a, b) => b.varianter.reduce((s2, x) => s2 + x.antall, 0) - a.varianter.reduce((s2, x) => s2 + x.antall, 0));
 }
+// Det som skal til notatet når varianten x får navnet «til». Det som allerede står i det valgte navnet, gjentas ikke i notatet
+function restForNavn(gruppe, x, til) {
+  const k = kompakt(x.tekst), n = kompakt(til);
+  if (k === n) return '';
+  if (n.length > gruppe.rot.length && k.startsWith(n) && navnSlutt(x.tekst, n.length) > 0) return resten(x.tekst, n.length);
+  return x.rest;
+}
 async function slaaSammenButikk(gruppe, med, til) {
-  const rest = new Map(gruppe.varianter.filter((x) => med.includes(x.tekst)).map((x) => [x.tekst, x.rest]));
+  const rest = new Map(gruppe.varianter.filter((x) => med.includes(x.tekst)).map((x) => [x.tekst, restForNavn(gruppe, x, til)]));
   for (const [aar, d] of Object.entries(L.hent().aar)) {
     if (!(d.transaksjoner || []).some((t) => rest.has(String(t.tekst ?? '').trim()))) continue;
     await lagre(+aar, (x) => {
