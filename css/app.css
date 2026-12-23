@@ -331,3 +331,18 @@ main { max-width: none; padding: 1rem 1.1rem; }
   .mb-sum .nokkel { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; padding: .7rem 1rem; }
   .mb-sum .nokkel .under { display: none; }
 }
+
+/* Varsel om dobbeltført kvittering: stor skrift og høy kontrast */
+.dobbelt { border: 4px solid var(--minus); width: min(560px, calc(100vw - 24px)); font-size: 1.15rem; color: var(--tekst); }
+.dobbelt h3 { font-size: 1.6rem; line-height: 1.25; margin: 0 0 1rem; color: var(--minus); outline: none; }
+.dobbelt-kort { border: 2px solid var(--tekst); border-radius: 12px; padding: .7rem .9rem; margin-bottom: .8rem; overflow-wrap: anywhere; }
+.dobbelt-etikett { font-weight: 700; font-size: 1rem; }
+.dobbelt-linje { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; font-size: 1.3rem; font-weight: 700; }
+.dobbelt-belop { white-space: nowrap; }
+.dobbelt-hvorfor { font-weight: 700; margin-top: .4rem; }
+.dobbelt-sporsmal { font-size: 1.3rem; font-weight: 700; margin: 1rem 0 .8rem; }
+/* Knappene står fast nederst, så de alltid synes selv om innholdet må rulles */
+.dobbelt { padding-bottom: 0; }
+.dobbelt-knapper { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; position: sticky; bottom: 0; background: var(--kort); padding: .6rem 0 1.2rem; }
+.dobbelt-knapper .knapp { font-size: 1.2rem; font-weight: 700; padding: .8em .6em; border: 2px solid var(--hoved); }
+@media (max-width: 480px) { .dobbelt { padding: 1rem 1rem 0; } .dobbelt-knapper { grid-template-columns: 1fr; gap: .5rem; padding-bottom: .8rem; } .dobbelt-knapper .knapp { padding: .6em; } }
