@@ -103,10 +103,14 @@
   </dialog>
 
   <!-- Beskjed som vises hver gang appen åpnes -->
-  <dialog id="dlgBeskjed" class="dialog beskjed" aria-labelledby="beskjedTekst">
+  <dialog id="dlgBeskjed" class="dialog beskjed" aria-labelledby="beskjedTittel" aria-describedby="beskjedTekst">
     <form method="dialog">
-      <button class="beskjed-kryss" aria-label="Lukk">✕</button>
-      <p id="beskjedTekst">Fra 2027 tar vi 100kr mnd.</p>
+      <div class="beskjed-topp">
+        <svg class="beskjed-ikon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4s2-1.5 2-6.5"/><path d="M10 19.5a2.2 2.2 0 0 0 4 0"/></svg>
+        <h3 id="beskjedTittel">Beskjed</h3>
+        <button class="beskjed-kryss" aria-label="Lukk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
+      <p id="beskjedTekst">Fra 2027 tar vi <strong>100kr mnd.</strong></p>
       <button class="knapp hoved stor" autofocus>OK</button>
     </form>
   </dialog>

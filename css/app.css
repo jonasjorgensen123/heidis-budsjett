@@ -119,9 +119,11 @@ tr.sum td { font-weight: 700; border-top: 2px solid var(--linje); }
 .linje.over > span { background: var(--minus); }
 
 /* Dialog */
-.dialog { border: 0; border-radius: 18px; padding: 1.4rem; width: min(480px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+.dialog { border: 1px solid var(--linje); border-radius: 18px; padding: 1.5rem; width: min(480px, calc(100vw - 32px)); color: var(--tekst); box-shadow: 0 2px 6px rgba(15,23,42,.12), 0 24px 64px rgba(15,23,42,.32); }
+.dialog > h3, #postTittel { font-size: 1.3rem; padding-bottom: .8rem; margin-bottom: 1rem; border-bottom: 1px solid var(--linje); }
+.dialog .knapp:focus-visible, .beskjed-kryss:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
 .dialog.bred { width: min(760px, calc(100vw - 32px)); }
-.dialog::backdrop { background: rgba(20, 30, 28, .45); }
+.dialog::backdrop { background: rgba(15, 23, 42, .55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 .knapper { display: flex; gap: .5rem; align-items: center; margin-top: 1rem; flex-wrap: wrap; }
 .fyll { flex: 1; }
 .vippe { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); border-radius: 12px; padding: 4px; margin-bottom: 1rem; }
@@ -348,7 +350,14 @@ main { max-width: none; padding: 1rem 1.1rem; }
 @media (max-width: 480px) { .dobbelt { padding: 1rem 1rem 0; } .dobbelt-knapper { grid-template-columns: 1fr; gap: .5rem; padding-bottom: .8rem; } .dobbelt-knapper .knapp { padding: .6em; } }
 
 /* Beskjed ved åpning */
-.beskjed { text-align: center; }
-.beskjed-kryss { display: block; margin: -.5rem -.5rem 0 auto; width: 48px; height: 48px; border: 0; border-radius: 10px; background: none; color: var(--tekst); font: inherit; font-size: 1.6rem; font-weight: 700; line-height: 1; cursor: pointer; }
+.beskjed { width: min(440px, calc(100vw - 32px)); padding: 0; overflow: hidden; }
+.beskjed-topp { display: flex; align-items: center; gap: .75rem; padding: .8rem .8rem .8rem 1.5rem; border-bottom: 1px solid var(--linje); }
+.beskjed-topp h3 { flex: 1; margin: 0; font-size: 1.2rem; }
+.beskjed svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.beskjed-ikon { width: 42px; height: 42px; padding: 9px; border-radius: 50%; background: var(--hoved-lys); color: var(--hoved); flex: none; }
+.beskjed-kryss { display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--tekst); cursor: pointer; }
+.beskjed-kryss svg { width: 26px; height: 26px; stroke-width: 2.5; }
 .beskjed-kryss:hover { background: var(--bg); }
-.beskjed p { margin: .5rem 0 1.5rem; font-size: 1.5rem; font-weight: 700; line-height: 1.35; }
+.beskjed p { margin: 0; padding: 1.8rem 1.5rem; text-align: center; font-size: 1.3rem; font-weight: 500; line-height: 1.3; }
+.beskjed p strong { display: block; margin-top: .2rem; font-size: min(2.2rem, 11vw); font-weight: 700; color: var(--hoved); white-space: nowrap; }
+.beskjed .knapp { display: block; width: calc(100% - 3rem); margin: 0 1.5rem 1.5rem; }
