@@ -360,4 +360,5 @@ main { max-width: none; padding: 1rem 1.1rem; }
 .beskjed-kryss:hover { background: var(--bg); }
 .beskjed p { margin: 0; text-wrap: balance; padding: 1.8rem 1.5rem; text-align: center; font-size: 1.3rem; font-weight: 500; line-height: 1.3; }
 .beskjed p strong { display: block; margin-top: .2rem; font-size: min(2.2rem, 11vw); font-weight: 700; color: var(--hoved); white-space: nowrap; }
+.beskjed p span { display: block; margin-top: .5rem; font-size: 1.1rem; }
 .beskjed .knapp { display: block; width: calc(100% - 3rem); margin: 0 1.5rem 1.5rem; }
