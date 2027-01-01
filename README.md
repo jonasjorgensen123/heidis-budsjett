@@ -6,6 +6,7 @@ Enkel budsjett- og regnskapsapp for Heidi, laget for å erstatte Excel-budsjette
 - **Data** ligger i Firebase (Firestore) bak innlogging, og synkes mellom PC og mobil. Ingen budsjettdata ligger i dette repoet.
 - **Innlogging**: én bruker (e-post + passord). Man forblir innlogget til man trykker «Logg ut».
 - **Backup**: hver natt kl. 03 til mappen «Heidis budsjett backup» på skrivebordet til JS Claude (se `backup/`), og manuelt fra Innstillinger.
+- **Innloggingsvarsel**: et Google Apps Script (se `varsel/`) sender e-post til eieren når noen logger inn eller det dukker opp en ny konto.
 
 ## Hva er med fra Excel
 
